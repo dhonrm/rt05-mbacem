@@ -572,12 +572,12 @@
   function exportPendudukCSV() {
     if (role === "warga") return showToast("Khusus Pengurus/Admin.");
     const kkMap = Object.fromEntries(db.kk.map(k => [k.id, k]));
-    const headers = ["nama", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
+    const headers = ["nama", "tgl_lahir", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
     const lines = [headers.join(",")];
     for (const p of db.penduduk) {
       const kk = kkMap[p.kk_id] || {};
       const row = [
-        p.nama, hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
+        p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
         kk.kepala || "", kk.no_kk || "", p.nik || "", p.hp || ""
       ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`);
       lines.push(row.join(","));
@@ -691,6 +691,7 @@
             <span style="font-size:0.78rem; color:var(--muted);">${esc(m.hub || "-")}${m.hub_ket ? " (" + esc(m.hub_ket) + ")" : ""}</span>
           </td>
           <td>${hitungUsia(m.tgl_lahir)}</td>
+          ${isManager ? `<td>${esc(m.tgl_lahir || "-")}</td>` : ""}
           <td>
             <span class="pill ${m.ktp === "Asli RT 05" ? "pill-green" : "pill-amber"}">${esc(m.ktp)}</span>
             <span class="pill ${m.domisili === "Tinggal" ? "pill-blue" : "pill-gray"}">${esc(m.domisili)}</span>
@@ -729,6 +730,7 @@
                       <tr>
                         <th>Nama & Hubungan</th>
                         <th>Usia</th>
+                        ${isManager ? "<th>Tgl. Lahir</th>" : ""}
                         <th>Status</th>
                         <th>NIK</th>
                         <th>No. HP</th>
