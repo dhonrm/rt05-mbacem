@@ -569,12 +569,39 @@
     }
   }
 
-  function exportPendudukCSV() {
+    function exportPendudukCSV() {
     if (role === "warga") return showToast("Khusus Pengurus/Admin.");
     const kkMap = Object.fromEntries(db.kk.map(k => [k.id, k]));
+    const hubRank = {
+      "Kepala Keluarga": 1,
+      "Istri": 2,
+      "Suami": 2,
+      "Anak": 3,
+      "Orang Tua": 4,
+      "Lainnya": 5
+    };
+    const rankHub = (h) => hubRank[String(h || "").trim()] ?? 9;
+
+    const kkOrder = new Map(db.kk.map((k, idx) => [k.id, idx]));
+    const sortedPenduduk = [...db.penduduk].sort((a, b) => {
+      const ka = kkOrder.has(a.kk_id) ? kkOrder.get(a.kk_id) : Number.MAX_SAFE_INTEGER;
+      const kb = kkOrder.has(b.kk_id) ? kkOrder.get(b.kk_id) : Number.MAX_SAFE_INTEGER;
+      if (ka !== kb) return ka - kb;
+
+      const kkA = (kkMap[a.kk_id]?.kepala || "").toLowerCase();
+      const kkB = (kkMap[b.kk_id]?.kepala || "").toLowerCase();
+      if (kkA !== kkB) return kkA.localeCompare(kkB, "id");
+
+      const ra = rankHub(a.hub);
+      const rb = rankHub(b.hub);
+      if (ra !== rb) return ra - rb;
+
+      return String(a.nama || "").localeCompare(String(b.nama || ""), "id");
+    });
+
     const headers = ["nama", "tgl_lahir", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
     const lines = [headers.join(",")];
-    for (const p of db.penduduk) {
+    for (const p of sortedPenduduk) {
       const kk = kkMap[p.kk_id] || {};
       const row = [
         p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
@@ -590,6 +617,7 @@
     URL.revokeObjectURL(a.href);
     showToast("CSV berhasil diunduh.");
   }
+
 
   function applyRoleUI() {
     const label = role === "admin" ? "Admin" : role === "pengurus" ? "Pengurus" : "Warga";
