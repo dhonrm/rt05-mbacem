@@ -569,46 +569,72 @@
     }
   }
 
-    function exportPendudukCSV() {
+  function exportPendudukCSV() {
     if (role === "warga") return showToast("Khusus Pengurus/Admin.");
-    const kkMap = Object.fromEntries(db.kk.map(k => [k.id, k]));
-    const hubRank = {
-      "Kepala Keluarga": 1,
-      "Istri": 2,
-      "Suami": 2,
-      "Anak": 3,
-      "Orang Tua": 4,
-      "Lainnya": 5
+    const kkMap = Object.fromEntries(db.kk.map(k => [String(k.id), k]));
+    const kkOrder = new Map(db.kk.map((k, idx) => [String(k.id), idx]));
+
+    const normHub = (h) => String(h || "").trim().toLowerCase();
+    const hubRank = (h) => {
+      const x = normHub(h);
+      if (x.includes("kepala")) return 1;
+      if (x.includes("istri") || x.includes("suami") || x.includes("pasangan")) return 2;
+      if (x.includes("anak")) return 3;
+      if (x.includes("orang tua") || x.includes("ortu") || x.includes("bapak") || x.includes("ibu")) return 4;
+      return 5;
     };
-    const rankHub = (h) => hubRank[String(h || "").trim()] ?? 9;
 
-    const kkOrder = new Map(db.kk.map((k, idx) => [k.id, idx]));
-    const sortedPenduduk = [...db.penduduk].sort((a, b) => {
-      const ka = kkOrder.has(a.kk_id) ? kkOrder.get(a.kk_id) : Number.MAX_SAFE_INTEGER;
-      const kb = kkOrder.has(b.kk_id) ? kkOrder.get(b.kk_id) : Number.MAX_SAFE_INTEGER;
-      if (ka !== kb) return ka - kb;
+    const groupKeyOf = (p) => {
+      const kk = kkMap[String(p.kk_id || "")] || {};
+      const noKk = String(kk.no_kk || "").trim();
+      const kepala = String(kk.kepala || "").trim().toLowerCase();
+      if (p.kk_id && kkOrder.has(String(p.kk_id))) return `kk:${p.kk_id}`;
+      if (noKk) return `nokk:${noKk}`;
+      if (kepala) return `kepala:${kepala}`;
+      return `orphan:${p.id}`;
+    };
 
-      const kkA = (kkMap[a.kk_id]?.kepala || "").toLowerCase();
-      const kkB = (kkMap[b.kk_id]?.kepala || "").toLowerCase();
+    const groups = new Map();
+    for (const p of db.penduduk) {
+      const key = groupKeyOf(p);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    }
+
+    const sortedGroups = [...groups.entries()].sort((a, b) => {
+      const firstA = a[1][0];
+      const firstB = b[1][0];
+      const idxA = kkOrder.has(String(firstA.kk_id)) ? kkOrder.get(String(firstA.kk_id)) : Number.MAX_SAFE_INTEGER;
+      const idxB = kkOrder.has(String(firstB.kk_id)) ? kkOrder.get(String(firstB.kk_id)) : Number.MAX_SAFE_INTEGER;
+      if (idxA !== idxB) return idxA - idxB;
+
+      const kkA = String(kkMap[String(firstA.kk_id)]?.kepala || "").toLowerCase();
+      const kkB = String(kkMap[String(firstB.kk_id)]?.kepala || "").toLowerCase();
       if (kkA !== kkB) return kkA.localeCompare(kkB, "id");
-
-      const ra = rankHub(a.hub);
-      const rb = rankHub(b.hub);
-      if (ra !== rb) return ra - rb;
-
-      return String(a.nama || "").localeCompare(String(b.nama || ""), "id");
+      return String(a[0]).localeCompare(String(b[0]), "id");
     });
 
     const headers = ["nama", "tgl_lahir", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
     const lines = [headers.join(",")];
-    for (const p of sortedPenduduk) {
-      const kk = kkMap[p.kk_id] || {};
-      const row = [
-        p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
-        kk.kepala || "", kk.no_kk || "", p.nik || "", p.hp || ""
-      ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`);
-      lines.push(row.join(","));
+
+    for (const [, members] of sortedGroups) {
+      const orderedMembers = [...members].sort((a, b) => {
+        const ra = hubRank(a.hub);
+        const rb = hubRank(b.hub);
+        if (ra !== rb) return ra - rb;
+        return String(a.nama || "").localeCompare(String(b.nama || ""), "id");
+      });
+
+      for (const p of orderedMembers) {
+        const kk = kkMap[String(p.kk_id || "")] || {};
+        const row = [
+          p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
+          kk.kepala || "", kk.no_kk || "", p.nik || "", p.hp || ""
+        ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        lines.push(row.join(","));
+      }
     }
+
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -617,6 +643,7 @@
     URL.revokeObjectURL(a.href);
     showToast("CSV berhasil diunduh.");
   }
+
 
 
   function applyRoleUI() {
