@@ -9,7 +9,7 @@
     *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
     html,body{margin:0;background:var(--bg);color:var(--ink);padding-bottom:84px;overflow-x:auto;-webkit-overflow-scrolling:touch}
     header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-    .brand{font-weight:700;font-size:14px}
+    .brand{font-weight:700;font-size:14px;white-space:nowrap;flex-shrink:0}
     .controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
     select,button,input,textarea{font:inherit}
     input,select,textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink)}
@@ -51,9 +51,10 @@
     <div class="controls">
       <select id="roleSelect" aria-label="Pilih Peran">
         <option value="warga">Warga</option>
-        <option value="pengurus">Pengurus</option>
-        <option value="admin">Admin</option>
+        <option value="pengurus">Pengurus (PIN)</option>
+        <option value="admin">Admin (PIN)</option>
       </select>
+      <button id="btnLock" class="hidden">Kunci</button>
       <button id="btnExport" class="hidden">Export CSV</button>
       <button id="btnReset" class="danger hidden">Reset Demo</button>
     </div>
@@ -76,6 +77,8 @@
 
   <script>
     const STORAGE_KEY = 'rt05_mbacem_v3';
+    const PIN_KEY = 'rt05_mbacem_pin_auth_v1';
+    const ROLE_PINS = { pengurus: '1234', admin: '5678' };
     const HUB_OPTIONS = ['Kepala Keluarga','Suami','Istri','Anak','Orang Tua','Lainnya'];
     const seed = {
       role: 'warga',
@@ -113,6 +116,36 @@
       toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
+    function getUnlockedRoles(){
+      try {
+        const raw = sessionStorage.getItem(PIN_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch { return []; }
+    }
+    function isRoleUnlocked(role){
+      if(role === 'warga') return true;
+      const unlocked = getUnlockedRoles();
+      if(role === 'pengurus') return unlocked.includes('pengurus') || unlocked.includes('admin');
+      if(role === 'admin') return unlocked.includes('admin');
+      return false;
+    }
+    function unlockRole(role){
+      const current = new Set(getUnlockedRoles());
+      current.add(role);
+      sessionStorage.setItem(PIN_KEY, JSON.stringify([...current]));
+    }
+    function lockStaffRoles(){
+      sessionStorage.removeItem(PIN_KEY);
+      if(state.role !== 'warga'){
+        state.role = 'warga';
+        state.drill = null;
+        saveState();
+      }
+      render();
+      showToast('Mode Pengurus & Admin dikunci');
+    }
+
     function loadState(){
       const base = structuredClone(seed);
       try {
@@ -124,7 +157,8 @@
         const pengumuman = Array.isArray(parsed.pengumuman) ? parsed.pengumuman : base.pengumuman;
         const koreksi = Array.isArray(parsed.koreksi) ? parsed.koreksi : base.koreksi;
         const tab = ['dashboard','keluarga','info','koreksi'].includes(parsed.tab) ? parsed.tab : 'dashboard';
-        const role = ['warga','pengurus','admin'].includes(parsed.role) ? parsed.role : 'warga';
+        let role = ['warga','pengurus','admin'].includes(parsed.role) ? parsed.role : 'warga';
+        if(!isRoleUnlocked(role)) role = 'warga';
         const merged = { ...base, ...parsed, role, tab, penduduk, kk, pengumuman, koreksi };
         if(merged.selectedKkId && !kk.some(k => k.id === merged.selectedKkId)){
           merged.selectedKkId = null;
@@ -172,6 +206,20 @@
     }
     function closeModal(){
       document.getElementById('modalBackdrop').classList.remove('open');
+    }
+    function openPinModal(targetRole){
+      const label = targetRole === 'admin' ? 'Admin' : 'Pengurus';
+      openModal(`
+        <strong>Masuk Mode ${label}</strong>
+        <div class="muted">Masukkan PIN khusus ${label} untuk membuka akses ini.</div>
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN ${label}" autocomplete="off" />
+        <div id="pinError" class="muted" style="color:#991b1b"></div>
+        <div class="row-actions">
+          <button class="primary" id="btnVerifyPin" data-target-role="${targetRole}">Buka Akses</button>
+          <button data-close="1">Batal</button>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('pinInput')?.focus(), 50);
     }
 
     function formWargaHtml(p = null){
@@ -264,9 +312,10 @@
     }
 
     function render(){
-      const isAdmin = state.role === 'admin';
-      const isStaff = isAdmin || state.role === 'pengurus';
+      const isAdmin = state.role === 'admin' && isRoleUnlocked('admin');
+      const isStaff = (state.role === 'admin' || state.role === 'pengurus') && isRoleUnlocked(state.role);
       document.getElementById('roleSelect').value = state.role;
+      document.getElementById('btnLock').classList.toggle('hidden', !isStaff);
       document.getElementById('btnExport').classList.toggle('hidden', !isAdmin);
       document.getElementById('btnReset').classList.toggle('hidden', !isAdmin);
       document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
@@ -353,8 +402,8 @@
             <p>${state.role==='warga'
               ? 'Data sensitif (NIK, No. KK, No. HP, TTL penuh) disembunyikan. Buka menu Keluarga untuk cek usia anggota keluarga.'
               : state.role==='pengurus'
-                ? 'Mode Pengurus: klik kotak statistik untuk drill-down; tempat lahir + usia, NIK & No. HP dimasking.'
-                : 'Mode Admin: klik kotak statistik untuk drill-down; akses penuh TTL, KK, NIK, No. HP, Edit/Hapus, dan Export CSV.'}</p>
+                ? 'Mode Pengurus (PIN aktif): klik kotak statistik untuk drill-down; tempat lahir + usia, NIK & No. HP dimasking.'
+                : 'Mode Admin (PIN aktif): klik kotak statistik untuk drill-down; akses penuh TTL, KK, NIK, No. HP, Edit/Hapus, dan Export CSV.'}</p>
             <div class="row-actions">
               ${isAdmin ? '<button id="btnAddWarga">+ Tambah Warga</button>' : ''}
               ${isStaff ? '<button id="btnAddInfo">+ Buat Pengumuman</button>' : ''}
@@ -467,7 +516,19 @@
       }
     }
 
-    document.getElementById('roleSelect').addEventListener('change', e => { state.role = e.target.value; state.drill = null; saveState(); render(); });
+    document.getElementById('roleSelect').addEventListener('change', e => {
+      const nextRole = e.target.value;
+      if(nextRole === 'warga' || isRoleUnlocked(nextRole)){
+        state.role = nextRole;
+        state.drill = null;
+        saveState();
+        render();
+        return;
+      }
+      e.target.value = state.role;
+      openPinModal(nextRole);
+    });
+    document.getElementById('btnLock').addEventListener('click', lockStaffRoles);
     document.getElementById('bottomNav').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(!b) return; state.tab = b.dataset.tab; saveState(); render(); });
     document.getElementById('modalBackdrop').addEventListener('click', e => { if(e.target.id==='modalBackdrop' || e.target.dataset.close) closeModal(); });
     document.getElementById('btnReset').addEventListener('click', () => { localStorage.removeItem(STORAGE_KEY); state = loadState(); render(); showToast('Data demo direset'); });
@@ -484,7 +545,7 @@
       if(e.target.id==='kkSwitch'){ state.kkWargaAktif = e.target.value; saveState(); render(); }
     });
     document.getElementById('app').addEventListener('click', e => {
-      const isStaff = state.role === 'admin' || state.role === 'pengurus';
+      const isStaff = (state.role === 'admin' || state.role === 'pengurus') && isRoleUnlocked(state.role);
       if(e.target.dataset.goInfo){ state.tab = 'info'; saveState(); render(); return; }
       const card = e.target.closest('[data-drill]');
       if(card && isStaff){ state.drill = card.dataset.drill; state.selectedKkId = null; render(); return; }
@@ -543,6 +604,24 @@
       if(e.target.id==='mHub') document.getElementById('mHubKet').classList.toggle('hidden', e.target.value !== 'Lainnya');
     });
     modalBox.addEventListener('click', e => {
+      if(e.target.id === 'btnVerifyPin'){
+        const targetRole = e.target.dataset.targetRole;
+        const input = document.getElementById('pinInput');
+        const err = document.getElementById('pinError');
+        const pin = (input?.value || '').trim();
+        if(pin === ROLE_PINS[targetRole]){
+          unlockRole(targetRole);
+          state.role = targetRole;
+          state.drill = null;
+          saveState();
+          closeModal();
+          render();
+          showToast(`Mode ${targetRole.toUpperCase()} terbuka`);
+        } else if(err){
+          err.textContent = 'PIN salah. Coba lagi.';
+        }
+        return;
+      }
       const saveBtn = e.target.closest('[data-save-warga]');
       if(saveBtn){
         const editId = saveBtn.dataset.saveWarga;
@@ -583,6 +662,12 @@
         });
         state.tab = 'info';
         saveState(); closeModal(); render(); showToast('Pengumuman diterbitkan');
+      }
+    });
+    modalBox.addEventListener('keydown', e => {
+      if(e.key === 'Enter' && e.target.id === 'pinInput'){
+        e.preventDefault();
+        document.getElementById('btnVerifyPin')?.click();
       }
     });
 
