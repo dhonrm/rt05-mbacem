@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RT 05 Mbacem - Info Warga</title>
+  <style>
+    :root{--bg:#f4f7f5;--card:#fff;--primary:#0f766e;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+    html,body{margin:0;background:var(--bg);color:var(--ink);padding-bottom:84px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .brand{font-weight:700;font-size:14px}
+    .controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    select,button,input,textarea{font:inherit}
+    input,select,textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+    header select{width:auto;padding:6px 8px;font-size:12px}
+    button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600}
+    button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+    button.danger{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+    main{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .hero{background:linear-gradient(135deg,#0f766e,#115e59);color:#fff;border-radius:14px;padding:16px}
+    .hero h1{margin:6px 0 6px;font-size:18px}
+    .hero p{margin:0;font-size:13px;opacity:.92}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:10px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .card.clickable{cursor:pointer;transition:border-color .15s,transform .1s}
+    .card.clickable:active{transform:scale(.99);border-color:var(--primary)}
+    .num{font-size:24px;font-weight:800;margin-top:4px}
+    .muted{color:var(--muted);font-size:12px}
+    .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;margin-top:8px}
+    table{width:100%;min-width:560px;border-collapse:collapse;font-size:12px}
+    th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+    .row-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:#e6f4f1;color:#0f766e;font-weight:700}
+    .kk-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;min-width:340px}
+    .kk-item:hover{border-color:var(--primary);background:#f0fdfa}
+    .toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:60;background:#0f172a;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+    .toast.show{opacity:1}
+    nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr)}
+    nav.bottom button{border:0;border-radius:0;padding:12px 4px;background:transparent}
+    nav.bottom button.active{color:var(--primary);background:#f0fdfa}
+    .modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;padding:14px}
+    .modal-backdrop.open{display:flex}
+    .modal{background:#fff;border-radius:14px;padding:16px;width:100%;max-width:460px;max-height:88vh;overflow:auto;display:grid;gap:8px}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">RT 05 Mbacem</div>
+    <div class="controls">
+      <select id="roleSelect" aria-label="Pilih Peran">
+        <option value="warga">Warga</option>
+        <option value="pengurus">Pengurus</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button id="btnExport" class="hidden">Export CSV</button>
+      <button id="btnReset" class="danger hidden">Reset Demo</button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <nav class="bottom" id="bottomNav">
+    <button data-tab="dashboard" class="active">Dashboard</button>
+    <button data-tab="keluarga">Keluarga</button>
+    <button data-tab="info">Info</button>
+    <button data-tab="koreksi">Koreksi</button>
+  </nav>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" id="modalBox"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'rt05_mbacem_v3';
+    const HUB_OPTIONS = ['Kepala Keluarga','Suami','Istri','Anak','Orang Tua','Lainnya'];
+    const seed = {
+      role: 'warga',
+      tab: 'dashboard',
+      drill: null,
+      selectedKkId: null,
+      kkWargaAktif: 'KK-01',
+      kk: [
+        { id:'KK-01', noKk:'3520010101820001', kepala:'Budi Santoso', alamat:'RT 05 Mbacem, Desa Turi, Magetan' },
+        { id:'KK-02', noKk:'3520015509740001', kepala:'Siti Aminah', alamat:'RT 05 Mbacem, Desa Turi, Magetan' },
+        { id:'KK-03', noKk:'3520011808900003', kepala:'Hendra Wijaya', alamat:'RT 05 Mbacem, Desa Turi, Magetan' }
+      ],
+      penduduk: [
+        { id:'P-1', kkId:'KK-01', nama:'Budi Santoso', tempatLahir:'Magetan', tglLahir:'1982-01-01', hub:'Kepala Keluarga', hubKet:'', ktp:'Asli RT 05', domisili:'Tinggal', ket:'-', nik:'3520010101820001', hp:'081234567801' },
+        { id:'P-2', kkId:'KK-01', nama:'Rina Wati', tempatLahir:'Ngawi', tglLahir:'1986-05-14', hub:'Istri', hubKet:'', ktp:'Asli RT 05', domisili:'Tinggal', ket:'-', nik:'3520014105860002', hp:'081234567802' },
+        { id:'P-3', kkId:'KK-01', nama:'Dimas Pratama', tempatLahir:'Magetan', tglLahir:'2004-03-12', hub:'Anak', hubKet:'', ktp:'Asli RT 05', domisili:'Merantau', ket:'Surabaya', nik:'3520011203040003', hp:'081234567803' },
+        { id:'P-4', kkId:'KK-02', nama:'Siti Aminah', tempatLahir:'Madiun', tglLahir:'1974-09-20', hub:'Kepala Keluarga', hubKet:'', ktp:'Pendatang', domisili:'Tinggal', ket:'Ngontrak', nik:'3520015509740004', hp:'081234567804' },
+        { id:'P-5', kkId:'KK-03', nama:'Hendra Wijaya', tempatLahir:'Magetan', tglLahir:'1990-08-18', hub:'Kepala Keluarga', hubKet:'', ktp:'Asli RT 05', domisili:'Tinggal', ket:'-', nik:'3520011808900005', hp:'081234567805' },
+        { id:'P-6', kkId:'KK-03', nama:'Dewi Lestari', tempatLahir:'Ponorogo', tglLahir:'1992-11-02', hub:'Istri', hubKet:'', ktp:'Asli RT 05', domisili:'Tinggal', ket:'-', nik:'3520014211920006', hp:'081234567806' }
+      ],
+      pengumuman: [
+        { id:'INFO-1', judul:'Kerja Bakti Bersih Saluran', tgl:'2026-12-28', isi:'Kumpul di perempatan RT 05 jam 06.30 WIB.' },
+        { id:'INFO-2', judul:'Cek Data Keluarga & Domisili', tgl:'2026-12-30', isi:'Pastikan usia dan status merantau sesuai; ajukan koreksi jika ada perubahan.' }
+      ],
+      koreksi: []
+    };
+
+    let state = loadState();
+    let toastTimer = null;
+    function showToast(msg){
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function loadState(){
+      const base = structuredClone(seed);
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return base;
+        const parsed = JSON.parse(raw);
+        const penduduk = Array.isArray(parsed.penduduk) ? parsed.penduduk : base.penduduk;
+        const kk = (Array.isArray(parsed.kk) ? parsed.kk : base.kk).filter(k => penduduk.some(p => p.kkId === k.id));
+        const pengumuman = Array.isArray(parsed.pengumuman) ? parsed.pengumuman : base.pengumuman;
+        const koreksi = Array.isArray(parsed.koreksi) ? parsed.koreksi : base.koreksi;
+        const tab = ['dashboard','keluarga','info','koreksi'].includes(parsed.tab) ? parsed.tab : 'dashboard';
+        const role = ['warga','pengurus','admin'].includes(parsed.role) ? parsed.role : 'warga';
+        const merged = { ...base, ...parsed, role, tab, penduduk, kk, pengumuman, koreksi };
+        if(merged.selectedKkId && !kk.some(k => k.id === merged.selectedKkId)){
+          merged.selectedKkId = null;
+          merged.drill = kk.length ? 'kk_list' : null;
+        }
+        if(!kk.some(k => k.id === merged.kkWargaAktif)){
+          merged.kkWargaAktif = kk[0]?.id || '';
+        }
+        return merged;
+      } catch { return base; }
+    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function hitungUsia(tglLahir){
+      if(!tglLahir) return null;
+      const [y,m,d] = String(tglLahir).split('-').map(Number);
+      if(!y || !m || !d) return null;
+      const now = new Date();
+      let usia = now.getFullYear() - y;
+      const cm = now.getMonth() + 1;
+      const cd = now.getDate();
+      if(cm < m || (cm === m && cd < d)) usia -= 1;
+      return Math.max(0, usia);
+    }
+    function getUsia(p){
+      const u = hitungUsia(p.tglLahir);
+      if(u !== null) return u;
+      return Number.isFinite(Number(p.usia)) ? Number(p.usia) : 0;
+    }
+    function formatHub(p){
+      return p.hub === 'Lainnya' && p.hubKet ? `Lainnya (${p.hubKet})` : (p.hub || 'Anggota');
+    }
+    function nextKkId(){
+      const nums = state.kk.map(k => parseInt(String(k.id).replace(/\D/g,''),10)).filter(n => !Number.isNaN(n));
+      return 'KK-' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(2,'0');
+    }
+    const maskNik = v => v ? v.slice(0,4) + '********' + v.slice(-2) : '-';
+    const maskHp  = v => v ? v.slice(0,4) + 'xxxx' + v.slice(-2) : '-';
+    const maskKk  = v => v ? v.slice(0,4) + '********' + v.slice(-2) : '-';
+    const escCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+    function openModal(html){
+      document.getElementById('modalBox').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+    function closeModal(){
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function formWargaHtml(p = null){
+      const isEdit = Boolean(p);
+      const hubVal = HUB_OPTIONS.includes(p?.hub) ? p.hub : (p?.hub ? 'Lainnya' : 'Anak');
+      const hubKetVal = HUB_OPTIONS.includes(p?.hub) ? (p?.hubKet || '') : (p?.hub || '');
+      return `
+        <strong>${isEdit ? 'Edit Warga (Admin)' : 'Tambah Warga (Admin)'}</strong>
+        ${!isEdit ? `
+          <label class="muted">Kartu Keluarga</label>
+          <select id="mKkSelect">
+            ${state.kk.map(k => `<option value="${k.id}">${k.id} — ${k.kepala}</option>`).join('')}
+            <option value="__NEW__">+ Buat KK Baru...</option>
+          </select>
+          <div id="mKkBaruBox" class="hidden" style="display:grid;gap:6px">
+            <input id="mNoKkBaru" maxlength="16" placeholder="No. KK baru (16 digit)" />
+            <input id="mKepalaBaru" placeholder="Nama Kepala Keluarga baru" />
+          </div>
+        ` : ''}
+        <input id="mNama" placeholder="Nama lengkap" value="${p ? p.nama : ''}" />
+        <input id="mTempatLahir" placeholder="Tempat lahir (contoh: Magetan)" value="${p ? (p.tempatLahir || '') : ''}" />
+        <label class="muted">Tanggal Lahir (otomatis dihitung jadi usia untuk Warga)</label>
+        <input id="mTglLahir" type="date" value="${p ? (p.tglLahir || '') : ''}" />
+        <label class="muted">Hubungan Keluarga</label>
+        <select id="mHub">
+          ${HUB_OPTIONS.map(h => `<option value="${h}" ${hubVal===h?'selected':''}>${h}</option>`).join('')}
+        </select>
+        <input id="mHubKet" class="${hubVal==='Lainnya'?'':'hidden'}" placeholder="Keterangan hubungan (misal: Keponakan)" value="${hubKetVal}" />
+        <select id="mKtp">
+          <option value="Asli RT 05" ${p?.ktp==='Asli RT 05'?'selected':''}>Asli RT 05</option>
+          <option value="Pendatang" ${p?.ktp==='Pendatang'?'selected':''}>Pendatang</option>
+        </select>
+        <select id="mDomisili">
+          <option value="Tinggal" ${p?.domisili==='Tinggal'?'selected':''}>Tinggal</option>
+          <option value="Merantau" ${p?.domisili==='Merantau'?'selected':''}>Merantau</option>
+        </select>
+        <input id="mKet" placeholder="Keterangan (contoh: Surabaya / Ngontrak)" value="${p ? (p.ket || '-') : '-'}" />
+        <input id="mNik" maxlength="16" placeholder="NIK (16 digit)" value="${p ? (p.nik || '') : ''}" />
+        <input id="mHp" placeholder="No. HP" value="${p ? (p.hp || '') : ''}" />
+        <div class="row-actions">
+          <button class="primary" data-save-warga="${p ? p.id : ''}">Simpan</button>
+          <button data-close="1">Batal</button>
+        </div>
+      `;
+    }
+
+    function renderTabelWarga(rows, title, isAdmin, isStaff, backActionHtml = ''){
+      return `
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>${title} (${rows.length})</strong>
+            ${backActionHtml}
+          </div>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>${isAdmin ? 'TTL & Usia' : isStaff ? 'Tempat & Usia' : 'Usia'}</th>
+                  <th>Hub.</th>
+                  <th>Status</th>
+                  ${isStaff ? '<th>NIK</th><th>No. HP</th>' : ''}
+                  ${isAdmin ? '<th>Aksi</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(p => {
+                  const usia = getUsia(p);
+                  const ttlCell = isAdmin
+                    ? `${p.tempatLahir || '-'}, ${p.tglLahir || '-'} <b>(${usia} th)</b>`
+                    : isStaff
+                      ? `${p.tempatLahir || '-'} · <b>${usia} th</b>`
+                      : `<b>${usia} th</b>`;
+                  return `
+                    <tr>
+                      <td>${p.nama}</td>
+                      <td>${ttlCell}</td>
+                      <td>${formatHub(p)}</td>
+                      <td>${p.ktp} · ${p.domisili}</td>
+                      ${isStaff ? `<td>${isAdmin?p.nik:maskNik(p.nik)}</td><td>${isAdmin?p.hp:maskHp(p.hp)}</td>` : ''}
+                      ${isAdmin ? `<td><button data-edit="${p.id}">Edit</button> <button class="danger" data-del="${p.id}">Hapus</button></td>` : ''}
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function render(){
+      const isAdmin = state.role === 'admin';
+      const isStaff = isAdmin || state.role === 'pengurus';
+      document.getElementById('roleSelect').value = state.role;
+      document.getElementById('btnExport').classList.toggle('hidden', !isAdmin);
+      document.getElementById('btnReset').classList.toggle('hidden', !isAdmin);
+      document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+
+      const app = document.getElementById('app');
+      const asli = state.penduduk.filter(p => p.ktp === 'Asli RT 05').length;
+      const pendatang = state.penduduk.length - asli;
+      const merantau = state.penduduk.filter(p => p.domisili === 'Merantau').length;
+
+      if(state.tab === 'dashboard'){
+        let drillHtml = '';
+        if(isStaff && state.drill === 'kk_list'){
+          drillHtml = `
+            <section class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <strong>Daftar Kartu Keluarga (${state.kk.length})</strong>
+                <button id="btnCloseDrill">Tutup</button>
+              </div>
+              <div class="scroll-x">
+                ${state.kk.length === 0 ? '<p class="muted">Belum ada Kartu Keluarga.</p>' : state.kk.map(k => {
+                  const jml = state.penduduk.filter(p => p.kkId === k.id).length;
+                  return `
+                    <div class="kk-item" data-open-kk="${k.id}">
+                      <div>
+                        <div><strong>${k.id}</strong> — ${k.kepala}</div>
+                        <div class="muted">${isAdmin ? (k.noKk || '-') : maskKk(k.noKk)} · ${k.alamat}</div>
+                      </div>
+                      <span class="badge">${jml} jiwa</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          `;
+        } else if(isStaff && state.drill === 'kk_detail' && state.selectedKkId){
+          const kkObj = state.kk.find(k => k.id === state.selectedKkId);
+          const anggota = state.penduduk.filter(p => p.kkId === state.selectedKkId);
+          drillHtml = renderTabelWarga(
+            anggota,
+            `Anggota ${state.selectedKkId} (${kkObj ? kkObj.kepala : '-'})`,
+            isAdmin,
+            isStaff,
+            `<div style="display:flex;gap:6px"><button id="btnBackKk">Kembali ke Daftar KK</button><button id="btnCloseDrill">Tutup</button></div>`
+          );
+        } else if(isStaff && state.drill === 'penduduk'){
+          drillHtml = renderTabelWarga(state.penduduk, 'Semua Penduduk', isAdmin, isStaff, `<button id="btnCloseDrill">Tutup</button>`);
+        } else if(isStaff && state.drill === 'asli'){
+          drillHtml = renderTabelWarga(state.penduduk.filter(p => p.ktp === 'Asli RT 05'), 'Warga Asli (KTP RT 05)', isAdmin, isStaff, `<button id="btnCloseDrill">Tutup</button>`);
+        } else if(isStaff && state.drill === 'pendatang_merantau'){
+          drillHtml = renderTabelWarga(
+            state.penduduk.filter(p => p.ktp !== 'Asli RT 05' || p.domisili === 'Merantau'),
+            'Pendatang & Merantau',
+            isAdmin,
+            isStaff,
+            `<button id="btnCloseDrill">Tutup</button>`
+          );
+        }
+
+        const infoList = Array.isArray(state.pengumuman) ? state.pengumuman : [];
+        const dashboardInfoHtml = `
+          <section class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>Pengumuman Terbaru (${infoList.length})</strong>
+              <button data-go-info="1">Lihat Semua</button>
+            </div>
+            <div class="scroll-x">
+              ${infoList.length === 0
+                ? '<p class="muted" style="margin:0">Belum ada pengumuman.</p>'
+                : infoList.slice(0, 2).map(info => `
+                    <div style="padding:8px 0;border-bottom:1px solid var(--line);min-width:280px">
+                      <div class="muted">${info.tgl || '-'}</div>
+                      <div style="font-weight:700;margin:2px 0">${info.judul || 'Pengumuman RT'}</div>
+                      <div style="font-size:13px">${info.isi || '-'}</div>
+                    </div>
+                  `).join('')}
+            </div>
+          </section>
+        `;
+
+        app.innerHTML = `
+          <section class="hero">
+            <span class="badge">Peran: ${state.role.toUpperCase()}</span>
+            <h1>RT 05 Mbacem, Desa Turi, Magetan</h1>
+            <p>${state.role==='warga'
+              ? 'Data sensitif (NIK, No. KK, No. HP, TTL penuh) disembunyikan. Buka menu Keluarga untuk cek usia anggota keluarga.'
+              : state.role==='pengurus'
+                ? 'Mode Pengurus: klik kotak statistik untuk drill-down; tempat lahir + usia, NIK & No. HP dimasking.'
+                : 'Mode Admin: klik kotak statistik untuk drill-down; akses penuh TTL, KK, NIK, No. HP, Edit/Hapus, dan Export CSV.'}</p>
+            <div class="row-actions">
+              ${isAdmin ? '<button id="btnAddWarga">+ Tambah Warga</button>' : ''}
+              ${isStaff ? '<button id="btnAddInfo">+ Buat Pengumuman</button>' : ''}
+            </div>
+          </section>
+          <section class="grid">
+            <div class="card ${isStaff?'clickable':''}" data-drill="kk_list"><div class="muted">Total KK</div><div class="num">${state.kk.length}</div></div>
+            <div class="card ${isStaff?'clickable':''}" data-drill="penduduk"><div class="muted">Total Penduduk</div><div class="num">${state.penduduk.length}</div></div>
+            <div class="card ${isStaff?'clickable':''}" data-drill="asli"><div class="muted">Asli RT 05</div><div class="num">${asli}</div></div>
+            <div class="card ${isStaff?'clickable':''}" data-drill="pendatang_merantau"><div class="muted">Pendatang / Merantau</div><div class="num">${pendatang} / ${merantau}</div></div>
+          </section>
+          ${dashboardInfoHtml}
+          ${drillHtml}
+        `;
+      }
+
+      if(state.tab === 'keluarga'){
+        const rows = state.role === 'warga'
+          ? state.penduduk.filter(p => p.kkId === state.kkWargaAktif)
+          : state.penduduk;
+
+        app.innerHTML = `
+          <section class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>${state.role==='warga' ? 'Keluarga Saya ('+(state.kkWargaAktif || '-')+')' : 'Daftar Penduduk'}</strong>
+              ${state.role==='warga' && state.kk.length ? `
+                <select id="kkSwitch" style="width:auto">
+                  ${state.kk.map(k => `<option value="${k.id}" ${k.id===state.kkWargaAktif?'selected':''}>${k.id} (${k.kepala})</option>`).join('')}
+                </select>` : ''}
+            </div>
+            <div class="scroll-x">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nama</th>
+                    <th>${isAdmin ? 'TTL & Usia' : isStaff ? 'Tempat & Usia' : 'Usia'}</th>
+                    <th>Hub.</th>
+                    <th>Status</th>
+                    ${isStaff ? '<th>NIK</th><th>No. HP</th>' : ''}
+                    ${isAdmin ? '<th>Aksi</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map(p => {
+                    const usia = getUsia(p);
+                    const ttlCell = isAdmin
+                      ? `${p.tempatLahir || '-'}, ${p.tglLahir || '-'} <b>(${usia} th)</b>`
+                      : isStaff
+                        ? `${p.tempatLahir || '-'} · <b>${usia} th</b>`
+                        : `<b>${usia} th</b>`;
+                    return `
+                      <tr>
+                        <td>${p.nama}</td>
+                        <td>${ttlCell}</td>
+                        <td>${formatHub(p)}</td>
+                        <td>${p.ktp} · ${p.domisili}</td>
+                        ${isStaff ? `<td>${isAdmin?p.nik:maskNik(p.nik)}</td><td>${isAdmin?p.hp:maskHp(p.hp)}</td>` : ''}
+                        ${isAdmin ? `<td><button data-edit="${p.id}">Edit</button> <button class="danger" data-del="${p.id}">Hapus</button></td>` : ''}
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+
+      if(state.tab === 'info'){
+        const list = Array.isArray(state.pengumuman) ? state.pengumuman : [];
+        const headerCard = `
+          <section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>Pengumuman RT 05 (${list.length})</strong>
+            ${isStaff ? '<button class="primary" id="btnAddInfo">+ Buat Pengumuman</button>' : ''}
+          </section>
+        `;
+        const itemsHtml = list.length === 0
+          ? '<section class="card"><p class="muted" style="margin:0">Belum ada pengumuman.</p></section>'
+          : list.map(info => `
+              <article class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div class="muted">${info.tgl || '-'}</div>
+                  ${isAdmin ? `<button class="danger" data-del-info="${info.id}">Hapus</button>` : ''}
+                </div>
+                <h3 style="margin:4px 0">${info.judul || 'Pengumuman RT'}</h3>
+                <p style="margin:0;font-size:13px">${info.isi || '-'}</p>
+              </article>
+            `).join('');
+        app.innerHTML = headerCard + itemsHtml;
+      }
+
+      if(state.tab === 'koreksi'){
+        app.innerHTML = `
+          <section class="card">
+            <strong>Ajukan Koreksi Data Keluarga</strong>
+            <textarea id="koreksiInput" rows="3" placeholder="Contoh: anak merantau ke luar kota atau tanggal lahir perlu dicek..."></textarea>
+            <div class="row-actions"><button class="primary" id="btnKirimKoreksi">Kirim Usulan</button></div>
+          </section>
+          <section class="card">
+            <strong>Antrean Koreksi (${state.koreksi.length})</strong>
+            ${state.koreksi.length===0 ? '<p class="muted">Belum ada usulan.</p>' : state.koreksi.map(k => `
+              <div style="padding:8px 0;border-bottom:1px solid var(--line)">
+                <div><strong>${k.status.toUpperCase()}</strong> · <span class="muted">${k.kkId}</span></div>
+                <div style="font-size:13px;margin:4px 0">${k.usulan}</div>
+                ${isAdmin && k.status==='pending' ? `<button data-acc="${k.id}" class="primary">Setujui</button> <button data-rej="${k.id}" class="danger">Tolak</button>` : ''}
+              </div>
+            `).join('')}
+          </section>
+        `;
+      }
+    }
+
+    document.getElementById('roleSelect').addEventListener('change', e => { state.role = e.target.value; state.drill = null; saveState(); render(); });
+    document.getElementById('bottomNav').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(!b) return; state.tab = b.dataset.tab; saveState(); render(); });
+    document.getElementById('modalBackdrop').addEventListener('click', e => { if(e.target.id==='modalBackdrop' || e.target.dataset.close) closeModal(); });
+    document.getElementById('btnReset').addEventListener('click', () => { localStorage.removeItem(STORAGE_KEY); state = loadState(); render(); showToast('Data demo direset'); });
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const csv = [['nama','tempat_lahir','tgl_lahir','usia','hub','ktp','domisili','nik','hp'].map(escCsv).join(','),
+        ...state.penduduk.map(p => [p.nama,p.tempatLahir||'',p.tglLahir||'',getUsia(p),formatHub(p),p.ktp,p.domisili,p.nik,p.hp].map(escCsv).join(','))
+      ].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+      a.download = 'rt05-penduduk.csv'; a.click();
+    });
+
+    document.getElementById('app').addEventListener('change', e => {
+      if(e.target.id==='kkSwitch'){ state.kkWargaAktif = e.target.value; saveState(); render(); }
+    });
+    document.getElementById('app').addEventListener('click', e => {
+      const isStaff = state.role === 'admin' || state.role === 'pengurus';
+      if(e.target.dataset.goInfo){ state.tab = 'info'; saveState(); render(); return; }
+      const card = e.target.closest('[data-drill]');
+      if(card && isStaff){ state.drill = card.dataset.drill; state.selectedKkId = null; render(); return; }
+      const kkRow = e.target.closest('[data-open-kk]');
+      if(kkRow && isStaff){ state.drill = 'kk_detail'; state.selectedKkId = kkRow.dataset.openKk; render(); return; }
+      if(e.target.id==='btnBackKk'){ state.drill = 'kk_list'; state.selectedKkId = null; render(); return; }
+      if(e.target.id==='btnCloseDrill'){ state.drill = null; state.selectedKkId = null; render(); return; }
+
+      if(e.target.id==='btnAddWarga') openModal(formWargaHtml());
+      if(e.target.dataset.edit){
+        const p = state.penduduk.find(x => x.id === e.target.dataset.edit);
+        if(p) openModal(formWargaHtml(p));
+      }
+      if(e.target.dataset.del){
+        state.penduduk = state.penduduk.filter(p => p.id !== e.target.dataset.del);
+        state.kk = state.kk.filter(k => state.penduduk.some(p => p.kkId === k.id));
+        if(state.selectedKkId && !state.kk.some(k => k.id === state.selectedKkId)){
+          state.selectedKkId = null;
+          state.drill = state.kk.length ? 'kk_list' : null;
+        }
+        if(!state.kk.some(k => k.id === state.kkWargaAktif)){
+          state.kkWargaAktif = state.kk[0]?.id || '';
+        }
+        saveState(); render();
+      }
+      if(e.target.id==='btnAddInfo'){
+        const today = new Date().toISOString().slice(0,10);
+        openModal(`
+          <strong>Buat Pengumuman</strong>
+          <input id="iJudul" placeholder="Judul kegiatan" />
+          <input id="iTgl" type="date" value="${today}" />
+          <textarea id="iIsi" rows="3" placeholder="Isi pengumuman"></textarea>
+          <div class="row-actions"><button class="primary" id="mSaveInfo">Terbitkan</button><button data-close="1">Batal</button></div>
+        `);
+      }
+      if(e.target.dataset.delInfo){
+        state.pengumuman = state.pengumuman.filter(x => x.id !== e.target.dataset.delInfo);
+        saveState(); render(); showToast('Pengumuman dihapus');
+      }
+      if(e.target.id==='btnKirimKoreksi'){
+        const val = document.getElementById('koreksiInput').value.trim();
+        if(!val) return;
+        state.koreksi.unshift({ id:'K-'+Date.now(), kkId:state.kkWargaAktif, usulan:val, status:'pending' });
+        saveState(); render(); showToast('Usulan terkirim');
+      }
+      if(e.target.dataset.acc || e.target.dataset.rej){
+        const id = e.target.dataset.acc || e.target.dataset.rej;
+        const item = state.koreksi.find(k => k.id === id);
+        if(item){ item.status = e.target.dataset.acc ? 'disetujui' : 'ditolak'; saveState(); render(); }
+      }
+    });
+
+    const modalBox = document.getElementById('modalBox');
+    modalBox.addEventListener('change', e => {
+      if(e.target.id==='mKkSelect') document.getElementById('mKkBaruBox').classList.toggle('hidden', e.target.value !== '__NEW__');
+      if(e.target.id==='mHub') document.getElementById('mHubKet').classList.toggle('hidden', e.target.value !== 'Lainnya');
+    });
+    modalBox.addEventListener('click', e => {
+      const saveBtn = e.target.closest('[data-save-warga]');
+      if(saveBtn){
+        const editId = saveBtn.dataset.saveWarga;
+        const nama = document.getElementById('mNama').value.trim() || 'Warga Baru';
+        const tempatLahir = document.getElementById('mTempatLahir').value.trim() || 'Magetan';
+        const tglLahir = document.getElementById('mTglLahir').value || '';
+        const hub = document.getElementById('mHub').value;
+        const hubKet = hub === 'Lainnya' ? (document.getElementById('mHubKet').value.trim() || '') : '';
+        const ktp = document.getElementById('mKtp').value;
+        const domisili = document.getElementById('mDomisili').value;
+        const ket = document.getElementById('mKet').value.trim() || '-';
+        const nik = document.getElementById('mNik').value.trim() || '0000000000000000';
+        const hp = document.getElementById('mHp').value.trim() || '-';
+
+        if(editId){
+          const p = state.penduduk.find(x => x.id === editId);
+          if(p) Object.assign(p, { nama, tempatLahir, tglLahir, hub, hubKet, ktp, domisili, ket, nik, hp });
+        } else {
+          const pilihKk = document.getElementById('mKkSelect').value;
+          let kkId = pilihKk;
+          if(pilihKk === '__NEW__'){
+            kkId = nextKkId();
+            const noKk = document.getElementById('mNoKkBaru').value.trim();
+            const kepala = document.getElementById('mKepalaBaru').value.trim() || nama;
+            state.kk.push({ id:kkId, noKk, kepala, alamat:'RT 05 Mbacem, Desa Turi, Magetan' });
+          }
+          state.penduduk.push({ id:'P-'+Date.now(), kkId, nama, tempatLahir, tglLahir, hub, hubKet, ktp, domisili, ket, nik, hp });
+        }
+        saveState(); closeModal(); render(); showToast('Data warga tersimpan');
+      }
+      if(e.target.id==='mSaveInfo'){
+        const today = new Date().toISOString().slice(0,10);
+        state.pengumuman.unshift({
+          id:'INFO-'+Date.now(),
+          judul:document.getElementById('iJudul').value.trim() || 'Pengumuman RT',
+          tgl:document.getElementById('iTgl').value || today,
+          isi:document.getElementById('iIsi').value.trim() || '-'
+        });
+        state.tab = 'info';
+        saveState(); closeModal(); render(); showToast('Pengumuman diterbitkan');
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
