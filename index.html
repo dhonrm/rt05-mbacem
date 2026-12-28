@@ -363,8 +363,15 @@
         <input type="text" id="kkKepalaInput" required />
       </div>
       <div class="form-group">
+        <label>Status KTP KK</label>
+        <select id="kkKtpInput" onchange="applyDefaultAlamatKK()">
+          <option value="Asli RT 05">Asli RT 05</option>
+          <option value="Ngontrak">Ngontrak</option>
+        </select>
+      </div>
+      <div class="form-group">
         <label>Alamat</label>
-        <input type="text" id="kkAlamatInput" value="RT 05 Mbacem, Desa Turi, Magetan" />
+        <input type="text" id="kkAlamatInput" value="Dsn Keniten RT005 RW004 desa Turi Kec. Panekan Kab. Magetan Jawa Timur" />
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-outline" onclick="closeModal('kkModal')">Batal</button>
@@ -481,6 +488,7 @@
   const PIN_PENGURUS = "1234";
   const PIN_ADMIN = "5678";
   const LOCAL_KEY = "rt05_mbacem_data_v1";
+  const DEFAULT_ALAMAT_RT05 = "Dsn Keniten RT005 RW004 desa Turi Kec. Panekan Kab. Magetan Jawa Timur";
 
   let sb = null;
   try {
@@ -643,8 +651,6 @@
     URL.revokeObjectURL(a.href);
     showToast("CSV berhasil diunduh.");
   }
-
-
 
   function applyRoleUI() {
     const label = role === "admin" ? "Admin" : role === "pengurus" ? "Pengurus" : "Warga";
@@ -858,24 +864,46 @@
       : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada usulan koreksi.</p>`;
   }
 
+  function applyDefaultAlamatKK() {
+    const ktp = document.getElementById("kkKtpInput").value;
+    const alamatEl = document.getElementById("kkAlamatInput");
+    if (ktp === "Asli RT 05") {
+      if (!alamatEl.value.trim()) alamatEl.value = DEFAULT_ALAMAT_RT05;
+    } else if (alamatEl.value.trim() === DEFAULT_ALAMAT_RT05) {
+      alamatEl.value = "";
+    }
+  }
+
   function openKKModal(id = "") {
     document.getElementById("kkModalTitle").textContent = id ? "Edit Kartu Keluarga" : "Tambah Kartu Keluarga";
     const item = db.kk.find(x => x.id === id);
+    const firstMember = item ? db.penduduk.find(p => p.kk_id === item.id) : null;
+    const ktpVal = firstMember && firstMember.ktp === "Ngontrak" ? "Ngontrak" : "Asli RT 05";
+
     document.getElementById("kkIdInput").value = item ? item.id : "";
     document.getElementById("kkNoInput").value = item ? (item.no_kk || "") : "";
     document.getElementById("kkKepalaInput").value = item ? (item.kepala || "") : "";
-    document.getElementById("kkAlamatInput").value = item ? (item.alamat || "") : "RT 05 Mbacem, Desa Turi, Magetan";
+    document.getElementById("kkKtpInput").value = ktpVal;
+    document.getElementById("kkAlamatInput").value = item
+      ? (item.alamat || (ktpVal === "Asli RT 05" ? DEFAULT_ALAMAT_RT05 : ""))
+      : DEFAULT_ALAMAT_RT05;
     openModal("kkModal");
   }
 
   async function saveKK(e) {
     e.preventDefault();
     const id = document.getElementById("kkIdInput").value || uid("kk");
+    const ktpVal = document.getElementById("kkKtpInput").value;
+    const rawAlamat = document.getElementById("kkAlamatInput").value.trim();
+    const alamatVal = ktpVal === "Asli RT 05"
+      ? (rawAlamat || DEFAULT_ALAMAT_RT05)
+      : rawAlamat;
+
     const row = {
       id,
       no_kk: document.getElementById("kkNoInput").value.trim(),
       kepala: document.getElementById("kkKepalaInput").value.trim(),
-      alamat: document.getElementById("kkAlamatInput").value.trim() || "RT 05 Mbacem, Desa Turi, Magetan"
+      alamat: alamatVal
     };
     if (sb && isOnline) {
       const { error } = await sb.from("kk").upsert(row);
