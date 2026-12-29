@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Informasi Warga RT 05 Mbacem</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    /* Gerbang Login */
+    #authGate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    }
+    .auth-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 390px;
+      border-radius: 16px;
+      padding: 26px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .auth-card h1 { font-size: 1.25rem; color: var(--primary-dark); margin-bottom: 4px; }
+    .auth-card p { font-size: 0.85rem; color: var(--muted); margin-bottom: 18px; }
+    .auth-error {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 18px 16px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; }
+    .brand p { font-size: 0.82rem; opacity: 0.9; }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+    }
+    .badge.online { background: rgba(22, 163, 74, 0.9); }
+    .badge.offline { background: rgba(217, 119, 6, 0.92); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-light { background: #fff; color: var(--primary-dark); }
+    .btn-light:hover { background: #f8fafc; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .container { max-width: 1080px; margin: 18px auto 0; padding: 0 14px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      padding: 9px 16px;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .kpi .val { font-size: 1.55rem; font-weight: 800; color: var(--primary-dark); margin-top: 2px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    .filters input, .filters select { width: auto; min-width: 160px; flex: 1; }
+
+    .kk-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .kk-head {
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+    .kk-title { font-weight: 700; font-size: 1rem; color: var(--text); }
+    .kk-meta { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .kk-body { padding: 12px 16px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; background: #f8fafc; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .pill-green { background: #dcfce7; color: #166534; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .pill-gray { background: #e2e8f0; color: #475569; }
+    .protected { color: var(--muted); font-style: italic; font-size: 0.78rem; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: var(--radius);
+      max-width: 520px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .modal h3 { margin-bottom: 12px; font-size: 1.05rem; color: var(--primary-dark); }
+    .form-group { margin-bottom: 11px; }
+    .form-group label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 100;
+      max-width: 320px;
+    }
+    #toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<!-- Gerbang Login Wajib (Supabase Auth) -->
+<div id="authGate">
+  <div class="auth-card">
+    <h1>Sistem Informasi RT 05 Mbacem</h1>
+    <p>Desa Turi, Kec. Panekan, Kab. Magetan. Silakan masuk untuk mengakses data warga.</p>
+    <div id="authError" class="auth-error hidden"></div>
+    <form onsubmit="handleAuthLogin(event)">
+      <div class="form-group">
+        <label>Email Akun</label>
+        <input type="email" id="authEmail" placeholder="contoh: warga@rt05mbacem.id" required autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="authPassword" placeholder="Masukkan password" required autocomplete="current-password" />
+      </div>
+      <button type="submit" id="authSubmitBtn" class="btn-primary" style="width:100%; justify-content:center; margin-top:6px;">
+        Masuk
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Aplikasi Utama (hanya muncul setelah login sah) -->
+<div id="appShell" class="hidden">
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>RT 05 Mbacem</h1>
+        <p>Desa Turi, Kec. Panekan, Kab. Magetan</p>
+      </div>
+      <div class="header-actions">
+        <span id="connBadge" class="badge offline"><span class="dot"></span> Memuat...</span>
+        <span id="roleBadge" class="badge">Warga</span>
+        <button class="btn-light btn-sm" onclick="syncFromCloud()">Refresh</button>
+        <button class="btn-light btn-sm manager-only hidden" onclick="exportPendudukCSV()">Export CSV</button>
+        <button class="btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.5);" onclick="handleLogout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="ringkasan" onclick="switchTab('ringkasan')">Ringkasan</button>
+      <button class="tab-btn" data-tab="warga" onclick="switchTab('warga')">Data KK & Warga</button>
+      <button class="tab-btn" data-tab="pengumuman" onclick="switchTab('pengumuman')">Pengumuman</button>
+      <button class="tab-btn" data-tab="koreksi" onclick="switchTab('koreksi')">Koreksi Data</button>
+    </div>
+
+    <section id="tab-ringkasan">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:8px;">
+          <h3 style="font-size:1rem;">Pengumuman Terbaru</h3>
+          <button class="btn-outline btn-sm" onclick="switchTab('pengumuman')">Lihat Semua</button>
+        </div>
+        <div id="latestAnnouncements"></div>
+      </div>
+    </section>
+
+    <section id="tab-warga" class="hidden">
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:0;">
+          <div class="filters">
+            <input type="text" id="searchInput" placeholder="Cari nama warga / kepala KK..." oninput="renderWarga()" />
+            <select id="filterKtp" onchange="renderWarga()">
+              <option value="">Semua Status KTP</option>
+              <option value="Asli RT 05">Asli RT 05</option>
+              <option value="Ngontrak">Ngontrak</option>
+            </select>
+            <select id="filterDomisili" onchange="renderWarga()">
+              <option value="">Semua Domisili</option>
+              <option value="Tinggal">Tinggal</option>
+              <option value="Merantau">Merantau</option>
+            </select>
+          </div>
+          <button class="btn-primary manager-only hidden" onclick="openKKModal()">+ Tambah KK</button>
+        </div>
+      </div>
+      <div id="kkList"></div>
+    </section>
+
+    <section id="tab-pengumuman" class="hidden">
+      <div class="toolbar">
+        <h3 style="font-size:1rem;">Daftar Pengumuman RT 05</h3>
+        <button class="btn-primary manager-only hidden" onclick="openPengumumanModal()">+ Buat Pengumuman</button>
+      </div>
+      <div id="pengumumanList"></div>
+    </section>
+
+    <section id="tab-koreksi" class="hidden">
+      <div class="card">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Kirim Usulan Koreksi Data</h3>
+        <form onsubmit="submitKoreksi(event)">
+          <div class="form-group">
+            <label>Pilih Keluarga (KK)</label>
+            <select id="koreksiKkId"></select>
+          </div>
+          <div class="form-group">
+            <label>Isi Usulan / Perbaikan</label>
+            <textarea id="koreksiUsulan" rows="3" placeholder="Contoh: Tanggal lahir Budi seharusnya 12 Mei 1998..." required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Kirim Usulan</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Daftar Usulan Koreksi</h3>
+        <div id="koreksiList"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Modal KK -->
+<div class="modal-backdrop" id="kkModal">
+  <div class="modal">
+    <h3 id="kkModalTitle">Tambah Kartu Keluarga (KK)</h3>
+    <form onsubmit="saveKK(event)">
+      <input type="hidden" id="kkIdInput" />
+      <div class="form-group">
+        <label>Nomor KK (Dilindungi, khusus Pengurus/Admin)</label>
+        <input type="text" id="kkNoInput" placeholder="3520..." />
+      </div>
+      <div class="form-group">
+        <label>Nama Kepala Keluarga *</label>
+        <input type="text" id="kkKepalaInput" required />
+      </div>
+      <div class="form-group">
+        <label>Status KTP KK</label>
+        <select id="kkKtpInput" onchange="applyDefaultAlamatKK()">
+          <option value="Asli RT 05">Asli RT 05</option>
+          <option value="Ngontrak">Ngontrak</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Alamat</label>
+        <input type="text" id="kkAlamatInput" value="Dsn Keniten RT005 RW004 desa Turi Kec. Panekan Kab. Magetan Jawa Timur" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" onclick="closeModal('kkModal')">Batal</button>
+        <button type="submit" class="btn-primary">Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Penduduk -->
+<div class="modal-backdrop" id="pendudukModal">
+  <div class="modal">
+    <h3 id="pendudukModalTitle">Tambah Anggota Keluarga</h3>
+    <form onsubmit="savePenduduk(event)">
+      <input type="hidden" id="pIdInput" />
+      <input type="hidden" id="pKkIdInput" />
+      <div class="form-group">
+        <label>Nama Lengkap *</label>
+        <input type="text" id="pNamaInput" required />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Tempat Lahir</label>
+          <input type="text" id="pTempatInput" placeholder="Magetan" />
+        </div>
+        <div class="form-group">
+          <label>Tanggal Lahir</label>
+          <input type="date" id="pTglInput" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Hubungan Keluarga</label>
+          <select id="pHubInput">
+            <option value="Kepala Keluarga">Kepala Keluarga</option>
+            <option value="Istri">Istri</option>
+            <option value="Anak">Anak</option>
+            <option value="Orang Tua">Orang Tua</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Keterangan Hubungan</label>
+          <input type="text" id="pHubKetInput" placeholder="Opsional" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Status KTP</label>
+          <select id="pKtpInput">
+            <option value="Asli RT 05">Asli RT 05</option>
+            <option value="Ngontrak">Ngontrak</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Domisili</label>
+          <select id="pDomisiliInput">
+            <option value="Tinggal">Tinggal</option>
+            <option value="Merantau">Merantau</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>NIK (Dilindungi)</label>
+          <input type="text" id="pNikInput" placeholder="3520..." />
+        </div>
+        <div class="form-group">
+          <label>No. HP / WA (Dilindungi)</label>
+          <input type="text" id="pHpInput" placeholder="08..." />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Catatan</label>
+        <input type="text" id="pKetInput" value="-" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" onclick="closeModal('pendudukModal')">Batal</button>
+        <button type="submit" class="btn-primary">Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Pengumuman -->
+<div class="modal-backdrop" id="pengumumanModal">
+  <div class="modal">
+    <h3 id="pengumumanModalTitle">Buat Pengumuman</h3>
+    <form onsubmit="savePengumuman(event)">
+      <input type="hidden" id="pgIdInput" />
+      <div class="form-group">
+        <label>Judul *</label>
+        <input type="text" id="pgJudulInput" required />
+      </div>
+      <div class="form-group">
+        <label>Tanggal *</label>
+        <input type="date" id="pgTglInput" required />
+      </div>
+      <div class="form-group">
+        <label>Isi Pengumuman *</label>
+        <textarea id="pgIsiInput" rows="4" required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" onclick="closeModal('pengumumanModal')">Batal</button>
+        <button type="submit" class="btn-primary">Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const SUPABASE_URL = "https://caxswfatqkjtxtwokjvq.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j1iTtKtAfskPsg2fkrGm0w_4tRRQyKu";
+  const DEFAULT_ALAMAT_RT05 = "Dsn Keniten RT005 RW004 desa Turi Kec. Panekan Kab. Magetan Jawa Timur";
+
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let currentUser = null;
+  let role = "warga";
+  let isOnline = false;
+  let openKK = {};
+  let db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
+
+  const uid = (prefix) => prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 3000);
+  }
+
+  function showAuthError(msg) {
+    const el = document.getElementById("authError");
+    if (!msg) { el.classList.add("hidden"); el.textContent = ""; return; }
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  function setConnBadge(online) {
+    isOnline = online;
+    const b = document.getElementById("connBadge");
+    b.className = "badge " + (online ? "online" : "offline");
+    b.innerHTML = `<span class="dot"></span> ${online ? "Online • Aman" : "Terputus"}`;
+  }
+
+  function hitungUsia(tgl) {
+    if (!tgl) return "-";
+    const birth = new Date(tgl);
+    if (isNaN(birth)) return "-";
+    const now = new Date();
+    let age = now.getFullYear() - birth.getFullYear();
+    const m = now.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+    return age >= 0 ? `${age} th` : "-";
+  }
+
+  async function initAuth() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && session.user) {
+      await enterApp(session.user);
+    } else {
+      showAuthGate();
+    }
+  }
+
+  function showAuthGate() {
+    currentUser = null;
+    role = "warga";
+    db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
+    document.getElementById("appShell").classList.add("hidden");
+    document.getElementById("authGate").classList.remove("hidden");
+  }
+
+  async function handleAuthLogin(e) {
+    e.preventDefault();
+    showAuthError("");
+    const btn = document.getElementById("authSubmitBtn");
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+
+    btn.disabled = true;
+    btn.textContent = "Memeriksa...";
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error || !data.user) {
+        showAuthError("Email atau password salah.");
+        return;
+      }
+      document.getElementById("authPassword").value = "";
+      await enterApp(data.user);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Masuk";
+    }
+  }
+
+  async function enterApp(user) {
+    currentUser = user;
+    const { data: roleRow, error: roleErr } = await sb
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .single();
+
+    if (roleErr || !roleRow) {
+      await sb.auth.signOut();
+      showAuthError("Akun belum memiliki izin akses di user_roles.");
+      showAuthGate();
+      return;
+    }
+
+    role = roleRow.role;
+    document.getElementById("authGate").classList.add("hidden");
+    document.getElementById("appShell").classList.remove("hidden");
+    applyRoleUI();
+    await syncFromCloud();
+  }
+
+  async function handleLogout() {
+    await sb.auth.signOut();
+    showAuthGate();
+    showToast("Berhasil keluar.");
+  }
+
+  async function syncFromCloud() {
+    if (!currentUser) return;
+    try {
+      const [kkRes, pRes, pgRes, kRes] = await Promise.all([
+        sb.rpc("get_kk_list"),
+        sb.rpc("get_penduduk_list"),
+        sb.from("pengumuman").select("*").order("tgl", { ascending: false }),
+        sb.from("koreksi").select("*").order("created_at", { ascending: false })
+      ]);
+      if (kkRes.error || pRes.error || pgRes.error || kRes.error) {
+        throw kkRes.error || pRes.error || pgRes.error || kRes.error;
+      }
+      db.kk = kkRes.data || [];
+      db.penduduk = pRes.data || [];
+      db.pengumuman = pgRes.data || [];
+      db.koreksi = kRes.data || [];
+      setConnBadge(true);
+      renderAll();
+    } catch (err) {
+      console.warn("Supabase sync error:", err);
+      setConnBadge(false);
+      showToast("Gagal memuat data dari Supabase: " + (err.message || err));
+    }
+  }
+
+  function exportPendudukCSV() {
+    if (role === "warga") return showToast("Khusus Pengurus/Admin.");
+    const kkMap = Object.fromEntries(db.kk.map(k => [String(k.id), k]));
+    const kkOrder = new Map(db.kk.map((k, idx) => [String(k.id), idx]));
+
+    const normHub = (h) => String(h || "").trim().toLowerCase();
+    const hubRank = (h) => {
+      const x = normHub(h);
+      if (x.includes("kepala")) return 1;
+      if (x.includes("istri") || x.includes("suami") || x.includes("pasangan")) return 2;
+      if (x.includes("anak")) return 3;
+      if (x.includes("orang tua") || x.includes("ortu") || x.includes("bapak") || x.includes("ibu")) return 4;
+      return 5;
+    };
+
+    const groupKeyOf = (p) => {
+      const kk = kkMap[String(p.kk_id || "")] || {};
+      const noKk = String(kk.no_kk || "").trim();
+      const kepala = String(kk.kepala || "").trim().toLowerCase();
+      if (p.kk_id && kkOrder.has(String(p.kk_id))) return `kk:${p.kk_id}`;
+      if (noKk) return `nokk:${noKk}`;
+      if (kepala) return `kepala:${kepala}`;
+      return `orphan:${p.id}`;
+    };
+
+    const groups = new Map();
+    for (const p of db.penduduk) {
+      const key = groupKeyOf(p);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    }
+
+    const sortedGroups = [...groups.entries()].sort((a, b) => {
+      const firstA = a[1][0];
+      const firstB = b[1][0];
+      const idxA = kkOrder.has(String(firstA.kk_id)) ? kkOrder.get(String(firstA.kk_id)) : Number.MAX_SAFE_INTEGER;
+      const idxB = kkOrder.has(String(firstB.kk_id)) ? kkOrder.get(String(firstB.kk_id)) : Number.MAX_SAFE_INTEGER;
+      if (idxA !== idxB) return idxA - idxB;
+
+      const kkA = String(kkMap[String(firstA.kk_id)]?.kepala || "").toLowerCase();
+      const kkB = String(kkMap[String(firstB.kk_id)]?.kepala || "").toLowerCase();
+      if (kkA !== kkB) return kkA.localeCompare(kkB, "id");
+      return String(a[0]).localeCompare(String(b[0]), "id");
+    });
+
+    const headers = ["nama", "tgl_lahir", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
+    const lines = [headers.join(",")];
+
+    for (const [, members] of sortedGroups) {
+      const orderedMembers = [...members].sort((a, b) => {
+        const ra = hubRank(a.hub);
+        const rb = hubRank(b.hub);
+        if (ra !== rb) return ra - rb;
+        return String(a.nama || "").localeCompare(String(b.nama || ""), "id");
+      });
+
+      for (const p of orderedMembers) {
+        const kk = kkMap[String(p.kk_id || "")] || {};
+        const row = [
+          p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
+          kk.kepala || "", kk.no_kk || "", p.nik || "", p.hp || ""
+        ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        lines.push(row.join(","));
+      }
+    }
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "rt05-mbacem-penduduk.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast("CSV berhasil diunduh.");
+  }
+
+  function applyRoleUI() {
+    const label = role === "admin" ? "Admin" : role === "pengurus" ? "Pengurus" : "Warga";
+    document.getElementById("roleBadge").textContent = label;
+    document.querySelectorAll(".manager-only").forEach(el => {
+      el.classList.toggle("hidden", role === "warga");
+    });
+    renderAll();
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    ["ringkasan", "warga", "pengumuman", "koreksi"].forEach(t => {
+      document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+    });
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  function renderAll() { renderRingkasan(); renderWarga(); renderPengumuman(); renderKoreksi(); }
+
+  function renderRingkasan() {
+    const totalKK = db.kk.length;
+    const totalJiwa = db.penduduk.length;
+    const asli = db.penduduk.filter(p => p.ktp === "Asli RT 05").length;
+    const ngontrak = db.penduduk.filter(p => p.ktp === "Ngontrak").length;
+    const tinggal = db.penduduk.filter(p => p.domisili === "Tinggal").length;
+    const merantau = db.penduduk.filter(p => p.domisili === "Merantau").length;
+
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi"><div class="label">Total KK</div><div class="val">${totalKK}</div></div>
+      <div class="kpi"><div class="label">Total Jiwa</div><div class="val">${totalJiwa}</div></div>
+      <div class="kpi"><div class="label">Asli RT 05</div><div class="val">${asli}</div></div>
+      <div class="kpi"><div class="label">Ngontrak</div><div class="val">${ngontrak}</div></div>
+      <div class="kpi"><div class="label">Tinggal</div><div class="val">${tinggal}</div></div>
+      <div class="kpi"><div class="label">Merantau</div><div class="val">${merantau}</div></div>
+    `;
+
+    const latest = db.pengumuman.slice(0, 3);
+    document.getElementById("latestAnnouncements").innerHTML = latest.length
+      ? latest.map(pg => `
+          <div style="padding:10px 0; border-bottom:1px solid var(--border);">
+            <div style="font-weight:700;">${esc(pg.judul)}</div>
+            <div style="font-size:0.78rem; color:var(--muted);">${esc(pg.tgl)}</div>
+            <div style="font-size:0.88rem; margin-top:4px;">${esc(pg.isi)}</div>
+          </div>
+        `).join("")
+      : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada pengumuman.</p>`;
+  }
+
+  function renderWarga() {
+    const q = (document.getElementById("searchInput").value || "").toLowerCase();
+    const fKtp = document.getElementById("filterKtp").value;
+    const fDom = document.getElementById("filterDomisili").value;
+    const isManager = role !== "warga";
+    const isAdmin = role === "admin";
+
+    const list = db.kk.filter(kk => {
+      const members = db.penduduk.filter(p => p.kk_id === kk.id);
+      const matchQuery = !q ||
+        (kk.kepala || "").toLowerCase().includes(q) ||
+        members.some(m => (m.nama || "").toLowerCase().includes(q));
+      const matchFilter = (!fKtp && !fDom) || members.some(m =>
+        (!fKtp || m.ktp === fKtp) && (!fDom || m.domisili === fDom)
+      );
+      return matchQuery && matchFilter;
+    });
+
+    if (!list.length) {
+      document.getElementById("kkList").innerHTML = `<div class="card"><p style="color:var(--muted); font-size:0.9rem;">Belum ada data KK yang sesuai.</p></div>`;
+      return;
+    }
+
+    document.getElementById("kkList").innerHTML = list.map(kk => {
+      const members = db.penduduk.filter(p => p.kk_id === kk.id);
+      const isOpen = !!openKK[kk.id] || !!q;
+      const noKkDisplay = isManager ? esc(kk.no_kk || "-") : `<span class="protected">Terlindungi</span>`;
+
+      const rows = members.map(m => `
+        <tr>
+          <td>
+            <strong>${esc(m.nama)}</strong><br/>
+            <span style="font-size:0.78rem; color:var(--muted);">${esc(m.hub || "-")}${m.hub_ket ? " (" + esc(m.hub_ket) + ")" : ""}</span>
+          </td>
+          <td>${isManager ? hitungUsia(m.tgl_lahir) : `<span class="protected">Terlindungi</span>`}</td>
+          ${isManager ? `<td>${esc(m.tgl_lahir || "-")}</td>` : ""}
+          <td>
+            <span class="pill ${m.ktp === "Asli RT 05" ? "pill-green" : "pill-amber"}">${esc(m.ktp)}</span>
+            <span class="pill ${m.domisili === "Tinggal" ? "pill-blue" : "pill-gray"}">${esc(m.domisili)}</span>
+          </td>
+          <td>${isManager ? esc(m.nik || "-") : `<span class="protected">Terlindungi</span>`}</td>
+          <td>${isManager ? esc(m.hp || "-") : `<span class="protected">Terlindungi</span>`}</td>
+          ${isManager ? `
+            <td>
+              <button class="btn-outline btn-sm" onclick="openPendudukModal('${kk.id}','${m.id}')">Edit</button>
+              ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deletePenduduk('${m.id}')">Hapus</button>` : ""}
+            </td>
+          ` : ""}
+        </tr>
+      `).join("");
+
+      return `
+        <div class="kk-card">
+          <div class="kk-head" onclick="toggleKK('${kk.id}')">
+            <div>
+              <div class="kk-title">${esc(kk.kepala)} <span style="font-weight:400; color:var(--muted); font-size:0.84rem;">(${members.length} jiwa)</span></div>
+              <div class="kk-meta">No. KK: ${noKkDisplay} • ${esc(kk.alamat || "")}</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;" onclick="event.stopPropagation()">
+              ${isManager ? `<button class="btn-primary btn-sm" onclick="openPendudukModal('${kk.id}')">+ Anggota</button>` : ""}
+              ${isManager ? `<button class="btn-outline btn-sm" onclick="openKKModal('${kk.id}')">Edit KK</button>` : ""}
+              ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deleteKK('${kk.id}')">Hapus KK</button>` : ""}
+              <button class="btn-outline btn-sm" onclick="toggleKK('${kk.id}')">${isOpen ? "Tutup" : "Lihat"}</button>
+            </div>
+          </div>
+          ${isOpen ? `
+            <div class="kk-body">
+              ${members.length ? `
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Nama & Hubungan</th>
+                        <th>Usia</th>
+                        ${isManager ? "<th>Tgl. Lahir</th>" : ""}
+                        <th>Status</th>
+                        <th>NIK</th>
+                        <th>No. HP</th>
+                        ${isManager ? "<th>Aksi</th>" : ""}
+                      </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                  </table>
+                </div>
+              ` : `<p style="color:var(--muted); font-size:0.85rem;">Belum ada anggota keluarga.</p>`}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function toggleKK(id) { openKK[id] = !openKK[id]; renderWarga(); }
+
+  function renderPengumuman() {
+    const isManager = role !== "warga";
+    const isAdmin = role === "admin";
+    document.getElementById("pengumumanList").innerHTML = db.pengumuman.length
+      ? db.pengumuman.map(pg => `
+          <div class="card">
+            <div class="toolbar" style="margin-bottom:6px;">
+              <div>
+                <h4 style="font-size:1rem;">${esc(pg.judul)}</h4>
+                <span style="font-size:0.78rem; color:var(--muted);">${esc(pg.tgl)}</span>
+              </div>
+              ${isManager ? `
+                <div style="display:flex; gap:6px;">
+                  <button class="btn-outline btn-sm" onclick="openPengumumanModal('${pg.id}')">Edit</button>
+                  ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deletePengumuman('${pg.id}')">Hapus</button>` : ""}
+                </div>
+              ` : ""}
+            </div>
+            <p style="font-size:0.9rem; white-space:pre-wrap;">${esc(pg.isi)}</p>
+          </div>
+        `).join("")
+      : `<div class="card"><p style="color:var(--muted); font-size:0.9rem;">Belum ada pengumuman.</p></div>`;
+  }
+
+  function renderKoreksi() {
+    const select = document.getElementById("koreksiKkId");
+    select.innerHTML = `<option value="">-- Umum / Tidak spesifik --</option>` +
+      db.kk.map(k => `<option value="${k.id}">${esc(k.kepala)}</option>`).join("");
+
+    const isManager = role !== "warga";
+    const isAdmin = role === "admin";
+
+    document.getElementById("koreksiList").innerHTML = db.koreksi.length
+      ? db.koreksi.map(k => {
+          const kk = db.kk.find(x => x.id === k.kk_id);
+          return `
+            <div style="padding:10px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div>
+                <div style="font-weight:600; font-size:0.88rem;">${kk ? esc(kk.kepala) : "Umum"} <span class="pill ${k.status === "selesai" ? "pill-green" : "pill-amber"}">${esc(k.status)}</span></div>
+                <div style="font-size:0.88rem; margin-top:2px;">${esc(k.usulan)}</div>
+              </div>
+              ${isManager ? `
+                <div style="display:flex; gap:6px; align-items:center;">
+                  ${k.status !== "selesai" ? `<button class="btn-primary btn-sm" onclick="markKoreksiSelesai('${k.id}')">Tandai Selesai</button>` : ""}
+                  ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deleteKoreksi('${k.id}')">Hapus</button>` : ""}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("")
+      : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada usulan koreksi.</p>`;
+  }
+
+  function applyDefaultAlamatKK() {
+    const ktp = document.getElementById("kkKtpInput").value;
+    const alamatEl = document.getElementById("kkAlamatInput");
+    if (ktp === "Asli RT 05") {
+      if (!alamatEl.value.trim()) alamatEl.value = DEFAULT_ALAMAT_RT05;
+    } else if (alamatEl.value.trim() === DEFAULT_ALAMAT_RT05) {
+      alamatEl.value = "";
+    }
+  }
+
+  function openKKModal(id = "") {
+    document.getElementById("kkModalTitle").textContent = id ? "Edit Kartu Keluarga" : "Tambah Kartu Keluarga";
+    const item = db.kk.find(x => x.id === id);
+    const firstMember = item ? db.penduduk.find(p => p.kk_id === item.id) : null;
+    const ktpVal = firstMember && firstMember.ktp === "Ngontrak" ? "Ngontrak" : "Asli RT 05";
+
+    document.getElementById("kkIdInput").value = item ? item.id : "";
+    document.getElementById("kkNoInput").value = item ? (item.no_kk || "") : "";
+    document.getElementById("kkKepalaInput").value = item ? (item.kepala || "") : "";
+    document.getElementById("kkKtpInput").value = ktpVal;
+    document.getElementById("kkAlamatInput").value = item
+      ? (item.alamat || (ktpVal === "Asli RT 05" ? DEFAULT_ALAMAT_RT05 : ""))
+      : DEFAULT_ALAMAT_RT05;
+    openModal("kkModal");
+  }
+
+  async function saveKK(e) {
+    e.preventDefault();
+    const id = document.getElementById("kkIdInput").value || uid("kk");
+    const ktpVal = document.getElementById("kkKtpInput").value;
+    const rawAlamat = document.getElementById("kkAlamatInput").value.trim();
+    const alamatVal = ktpVal === "Asli RT 05"
+      ? (rawAlamat || DEFAULT_ALAMAT_RT05)
+      : rawAlamat;
+
+    const row = {
+      id,
+      no_kk: document.getElementById("kkNoInput").value.trim(),
+      kepala: document.getElementById("kkKepalaInput").value.trim(),
+      alamat: alamatVal
+    };
+    const { error } = await sb.from("kk").upsert(row);
+    if (error) return showToast("Gagal simpan ke Supabase: " + error.message);
+
+    const idx = db.kk.findIndex(x => x.id === id);
+    if (idx >= 0) db.kk[idx] = { ...db.kk[idx], ...row };
+    else db.kk.push(row);
+    closeModal("kkModal");
+    showToast("Data KK disimpan.");
+    renderAll();
+  }
+
+  async function deleteKK(id) {
+    if (role !== "admin") return;
+    const { error } = await sb.from("kk").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus KK: " + error.message);
+    db.kk = db.kk.filter(x => x.id !== id);
+    db.penduduk = db.penduduk.filter(p => p.kk_id !== id);
+    showToast("Data KK dihapus.");
+    renderAll();
+  }
+
+  function openPendudukModal(kkId, id = "") {
+    document.getElementById("pendudukModalTitle").textContent = id ? "Edit Anggota Keluarga" : "Tambah Anggota Keluarga";
+    const item = db.penduduk.find(x => x.id === id);
+    document.getElementById("pIdInput").value = item ? item.id : "";
+    document.getElementById("pKkIdInput").value = kkId;
+    document.getElementById("pNamaInput").value = item ? (item.nama || "") : "";
+    document.getElementById("pTempatInput").value = item ? (item.tempat_lahir || "") : "";
+    document.getElementById("pTglInput").value = item ? (item.tgl_lahir || "") : "";
+    document.getElementById("pHubInput").value = item ? (item.hub || "Anak") : "Anak";
+    document.getElementById("pHubKetInput").value = item ? (item.hub_ket || "") : "";
+    document.getElementById("pKtpInput").value = item ? (item.ktp || "Asli RT 05") : "Asli RT 05";
+    document.getElementById("pDomisiliInput").value = item ? (item.domisili || "Tinggal") : "Tinggal";
+    document.getElementById("pNikInput").value = item ? (item.nik || "") : "";
+    document.getElementById("pHpInput").value = item ? (item.hp || "") : "";
+    document.getElementById("pKetInput").value = item ? (item.ket || "-") : "-";
+    openModal("pendudukModal");
+  }
+
+  async function savePenduduk(e) {
+    e.preventDefault();
+    const id = document.getElementById("pIdInput").value || uid("p");
+    const row = {
+      id,
+      kk_id: document.getElementById("pKkIdInput").value,
+      nama: document.getElementById("pNamaInput").value.trim(),
+      tempat_lahir: document.getElementById("pTempatInput").value.trim(),
+      tgl_lahir: document.getElementById("pTglInput").value || null,
+      hub: document.getElementById("pHubInput").value,
+      hub_ket: document.getElementById("pHubKetInput").value.trim(),
+      ktp: document.getElementById("pKtpInput").value,
+      domisili: document.getElementById("pDomisiliInput").value,
+      nik: document.getElementById("pNikInput").value.trim(),
+      hp: document.getElementById("pHpInput").value.trim(),
+      ket: document.getElementById("pKetInput").value.trim() || "-"
+    };
+    const { error } = await sb.from("penduduk").upsert(row);
+    if (error) return showToast("Gagal simpan ke Supabase: " + error.message);
+
+    const idx = db.penduduk.findIndex(x => x.id === id);
+    if (idx >= 0) db.penduduk[idx] = { ...db.penduduk[idx], ...row };
+    else db.penduduk.push(row);
+    openKK[row.kk_id] = true;
+    closeModal("pendudukModal");
+    showToast("Data anggota disimpan.");
+    renderAll();
+  }
+
+  async function deletePenduduk(id) {
+    if (role !== "admin") return;
+    const { error } = await sb.from("penduduk").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus anggota: " + error.message);
+    db.penduduk = db.penduduk.filter(x => x.id !== id);
+    showToast("Anggota dihapus.");
+    renderAll();
+  }
+
+  function openPengumumanModal(id = "") {
+    document.getElementById("pengumumanModalTitle").textContent = id ? "Edit Pengumuman" : "Buat Pengumuman";
+    const item = db.pengumuman.find(x => x.id === id);
+    document.getElementById("pgIdInput").value = item ? item.id : "";
+    document.getElementById("pgJudulInput").value = item ? (item.judul || "") : "";
+    document.getElementById("pgTglInput").value = item ? (item.tgl || "") : new Date().toISOString().slice(0, 10);
+    document.getElementById("pgIsiInput").value = item ? (item.isi || "") : "";
+    openModal("pengumumanModal");
+  }
+
+  async function savePengumuman(e) {
+    e.preventDefault();
+    const id = document.getElementById("pgIdInput").value || uid("pg");
+    const row = {
+      id,
+      judul: document.getElementById("pgJudulInput").value.trim(),
+      tgl: document.getElementById("pgTglInput").value,
+      isi: document.getElementById("pgIsiInput").value.trim()
+    };
+    const { error } = await sb.from("pengumuman").upsert(row);
+    if (error) return showToast("Gagal simpan pengumuman: " + error.message);
+
+    const idx = db.pengumuman.findIndex(x => x.id === id);
+    if (idx >= 0) db.pengumuman[idx] = { ...db.pengumuman[idx], ...row };
+    else db.pengumuman.unshift(row);
+    closeModal("pengumumanModal");
+    showToast("Pengumuman disimpan.");
+    renderAll();
+  }
+
+  async function deletePengumuman(id) {
+    if (role !== "admin") return;
+    const { error } = await sb.from("pengumuman").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus pengumuman: " + error.message);
+    db.pengumuman = db.pengumuman.filter(x => x.id !== id);
+    showToast("Pengumuman dihapus.");
+    renderAll();
+  }
+
+  async function submitKoreksi(e) {
+    e.preventDefault();
+    const row = {
+      id: uid("kor"),
+      kk_id: document.getElementById("koreksiKkId").value || null,
+      usulan: document.getElementById("koreksiUsulan").value.trim(),
+      status: "pending"
+    };
+    const { error } = await sb.from("koreksi").insert(row);
+    if (error) return showToast("Gagal kirim koreksi: " + error.message);
+    db.koreksi.unshift(row);
+    document.getElementById("koreksiUsulan").value = "";
+    showToast("Usulan koreksi terkirim.");
+    renderKoreksi();
+  }
+
+  async function markKoreksiSelesai(id) {
+    const { error } = await sb.from("koreksi").update({ status: "selesai" }).eq("id", id);
+    if (error) return showToast("Gagal update status: " + error.message);
+    const item = db.koreksi.find(x => x.id === id);
+    if (item) item.status = "selesai";
+    showToast("Status diperbarui.");
+    renderKoreksi();
+  }
+
+  async function deleteKoreksi(id) {
+    if (role !== "admin") return;
+    const { error } = await sb.from("koreksi").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus usulan: " + error.message);
+    db.koreksi = db.koreksi.filter(x => x.id !== id);
+    showToast("Usulan dihapus.");
+    renderKoreksi();
+  }
+
+  initAuth();
+</script>
+</body>
+</html>
