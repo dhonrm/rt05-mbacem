@@ -115,6 +115,7 @@
     .btn-light:hover { background: #f8fafc; }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
     .btn-outline:hover { background: #f8fafc; }
+    header .btn-outline:hover { background: rgba(255,255,255,0.15); }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
 
@@ -158,6 +159,12 @@
     }
     .kpi .label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
     .kpi .val { font-size: 1.55rem; font-weight: 800; color: var(--primary-dark); margin-top: 2px; }
+    .kpi-main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .kpi-main .val { font-size: 2rem; }
+    .kpi-sub { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-pair { display: flex; gap: 12px; }
+    .kpi-pair > div { flex: 1; }
+    .kpi-pair .val { font-size: 1.2rem; }
 
     .toolbar {
       display: flex;
@@ -305,10 +312,10 @@
       </div>
       <div class="header-actions">
         <span id="connBadge" class="badge offline"><span class="dot"></span> Memuat...</span>
-        <span id="roleBadge" class="badge">Warga</span>
-        <button class="btn-light btn-sm" onclick="syncFromCloud()">Refresh</button>
+        <span style="font-size:0.82rem;">Masuk sebagai: <strong id="roleBadge">Warga</strong></span>
+        <button class="btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.5);" onclick="syncFromCloud()">Muat ulang</button>
         <button class="btn-light btn-sm manager-only hidden" onclick="exportPendudukCSV()">Export CSV</button>
-        <button class="btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.5);" onclick="handleLogout()">Logout</button>
+        <button class="btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.5);" onclick="handleLogout()">Keluar</button>
       </div>
     </div>
   </header>
@@ -322,7 +329,7 @@
     </div>
 
     <section id="tab-ringkasan">
-      <div class="kpi-grid" id="kpiGrid"></div>
+      <div id="kpiGrid"></div>
       <div class="card">
         <div class="toolbar" style="margin-bottom:8px;">
           <h3 style="font-size:1rem;">Pengumuman Terbaru</h3>
@@ -556,8 +563,23 @@
     isOnline = online;
     const b = document.getElementById("connBadge");
     b.className = "badge " + (online ? "online" : "offline");
-    b.innerHTML = `<span class="dot"></span> ${online ? "Online • Aman" : "Terputus"}`;
+    b.innerHTML = `<span class="dot"></span> ${online ? "Online" : "Terputus"}`;
   }
+
+  function formatTanggal(tgl) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(tgl || ""));
+    if (!m) return tgl || "-";
+    const bulan = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+    return `${Number(m[3])} ${bulan[m[2] - 1]} ${m[1]}`;
+  }
+
+  function hariIni() {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  // ID di dalam onclick hanya boleh huruf, angka, _ dan -
+  const safeId = (v) => String(v ?? "").replace(/[^A-Za-z0-9_-]/g, "");
 
   function hitungUsia(tgl) {
     if (!tgl) return "-";
@@ -583,6 +605,11 @@
     currentUser = null;
     role = "warga";
     db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
+    openKK = {};
+    document.getElementById("searchInput").value = "";
+    renderAll();
+    switchTab("ringkasan");
+    document.querySelectorAll(".modal-backdrop").forEach(el => el.classList.remove("open"));
     document.getElementById("appShell").classList.add("hidden");
     document.getElementById("authGate").classList.remove("hidden");
   }
@@ -663,6 +690,15 @@
     }
   }
 
+  function csvCell(v) {
+    let t = String(v ?? "");
+    // angka panjang (KK, NIK, HP) dijaga sebagai teks agar tidak rusak di Excel
+    if (/^\+?\d{9,}$/.test(t)) t = `="${t}"`;
+    // cegah isian dibaca Excel sebagai rumus
+    else if (/^[=+\-@]/.test(t) && t !== "-") t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  }
+
   function exportPendudukCSV() {
     if (role === "warga") return showToast("Khusus Pengurus/Admin.");
     const kkMap = Object.fromEntries(db.kk.map(k => [String(k.id), k]));
@@ -724,7 +760,7 @@
         const row = [
           p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
           kk.kepala || "", kk.no_kk || "", p.nik || "", p.hp || ""
-        ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        ].map(csvCell);
         lines.push(row.join(","));
       }
     }
@@ -767,13 +803,16 @@
     const tinggal = db.penduduk.filter(p => p.domisili === "Tinggal").length;
     const merantau = db.penduduk.filter(p => p.domisili === "Merantau").length;
 
+    const angka = (label, val) => `<div><div class="label">${label}</div><div class="val">${val}</div></div>`;
     document.getElementById("kpiGrid").innerHTML = `
-      <div class="kpi"><div class="label">Total KK</div><div class="val">${totalKK}</div></div>
-      <div class="kpi"><div class="label">Total Jiwa</div><div class="val">${totalJiwa}</div></div>
-      <div class="kpi"><div class="label">Asli RT 05</div><div class="val">${asli}</div></div>
-      <div class="kpi"><div class="label">Ngontrak</div><div class="val">${ngontrak}</div></div>
-      <div class="kpi"><div class="label">Tinggal</div><div class="val">${tinggal}</div></div>
-      <div class="kpi"><div class="label">Merantau</div><div class="val">${merantau}</div></div>
+      <div class="kpi-main">
+        <div class="kpi">${angka("Total KK", totalKK)}</div>
+        <div class="kpi">${angka("Total Jiwa", totalJiwa)}</div>
+      </div>
+      <div class="kpi-sub">
+        <div class="kpi kpi-pair">${angka("Asli RT 05", asli)}${angka("Ngontrak", ngontrak)}</div>
+        <div class="kpi kpi-pair">${angka("Tinggal", tinggal)}${angka("Merantau", merantau)}</div>
+      </div>
     `;
 
     const latest = db.pengumuman.slice(0, 3);
@@ -781,8 +820,8 @@
       ? latest.map(pg => `
           <div style="padding:10px 0; border-bottom:1px solid var(--border);">
             <div style="font-weight:700;">${esc(pg.judul)}</div>
-            <div style="font-size:0.78rem; color:var(--muted);">${esc(pg.tgl)}</div>
-            <div style="font-size:0.88rem; margin-top:4px;">${esc(pg.isi)}</div>
+            <div style="font-size:0.78rem; color:var(--muted);">${esc(formatTanggal(pg.tgl))}</div>
+            <div style="font-size:0.88rem; margin-top:4px; white-space:pre-wrap;">${esc(pg.isi)}</div>
           </div>
         `).join("")
       : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada pengumuman.</p>`;
@@ -822,18 +861,18 @@
             <strong>${esc(m.nama)}</strong><br/>
             <span style="font-size:0.78rem; color:var(--muted);">${esc(m.hub || "-")}${m.hub_ket ? " (" + esc(m.hub_ket) + ")" : ""}</span>
           </td>
-          <td>${isManager ? hitungUsia(m.tgl_lahir) : `<span class="protected">Terlindungi</span>`}</td>
-          ${isManager ? `<td>${esc(m.tgl_lahir || "-")}</td>` : ""}
+          ${isManager ? `<td>${hitungUsia(m.tgl_lahir)}</td>` : ""}
+          ${isManager ? `<td>${esc(formatTanggal(m.tgl_lahir))}</td>` : ""}
           <td>
             <span class="pill ${m.ktp === "Asli RT 05" ? "pill-green" : "pill-amber"}">${esc(m.ktp)}</span>
             <span class="pill ${m.domisili === "Tinggal" ? "pill-blue" : "pill-gray"}">${esc(m.domisili)}</span>
           </td>
-          <td>${isManager ? esc(m.nik || "-") : `<span class="protected">Terlindungi</span>`}</td>
-          <td>${isManager ? esc(m.hp || "-") : `<span class="protected">Terlindungi</span>`}</td>
+          ${isManager ? `<td>${esc(m.nik || "-")}</td>` : ""}
+          ${isManager ? `<td>${esc(m.hp || "-")}</td>` : ""}
           ${isManager ? `
             <td>
-              <button class="btn-outline btn-sm" onclick="openPendudukModal('${kk.id}','${m.id}')">Edit</button>
-              ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deletePenduduk('${m.id}')">Hapus</button>` : ""}
+              <button class="btn-outline btn-sm" onclick="openPendudukModal('${safeId(kk.id)}','${safeId(m.id)}')">Edit</button>
+              ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deletePenduduk('${safeId(m.id)}')">Hapus</button>` : ""}
             </td>
           ` : ""}
         </tr>
@@ -841,16 +880,16 @@
 
       return `
         <div class="kk-card">
-          <div class="kk-head" onclick="toggleKK('${kk.id}')">
+          <div class="kk-head" onclick="toggleKK('${safeId(kk.id)}')">
             <div>
               <div class="kk-title">${esc(kk.kepala)} <span style="font-weight:400; color:var(--muted); font-size:0.84rem;">(${members.length} jiwa)</span></div>
               <div class="kk-meta">No. KK: ${noKkDisplay} • ${esc(kk.alamat || "")}</div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;" onclick="event.stopPropagation()">
-              ${isManager ? `<button class="btn-primary btn-sm" onclick="openPendudukModal('${kk.id}')">+ Anggota</button>` : ""}
-              ${isManager ? `<button class="btn-outline btn-sm" onclick="openKKModal('${kk.id}')">Edit KK</button>` : ""}
-              ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deleteKK('${kk.id}')">Hapus KK</button>` : ""}
-              <button class="btn-outline btn-sm" onclick="toggleKK('${kk.id}')">${isOpen ? "Tutup" : "Lihat"}</button>
+              ${isManager ? `<button class="btn-primary btn-sm" onclick="openPendudukModal('${safeId(kk.id)}')">+ Anggota</button>` : ""}
+              ${isManager ? `<button class="btn-outline btn-sm" onclick="openKKModal('${safeId(kk.id)}')">Edit KK</button>` : ""}
+              ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deleteKK('${safeId(kk.id)}')">Hapus KK</button>` : ""}
+              <button class="btn-outline btn-sm" onclick="toggleKK('${safeId(kk.id)}')">${isOpen ? "Tutup" : "Lihat"}</button>
             </div>
           </div>
           ${isOpen ? `
@@ -861,11 +900,11 @@
                     <thead>
                       <tr>
                         <th>Nama & Hubungan</th>
-                        <th>Usia</th>
+                        ${isManager ? "<th>Usia</th>" : ""}
                         ${isManager ? "<th>Tgl. Lahir</th>" : ""}
                         <th>Status</th>
-                        <th>NIK</th>
-                        <th>No. HP</th>
+                        ${isManager ? "<th>NIK</th>" : ""}
+                        ${isManager ? "<th>No. HP</th>" : ""}
                         ${isManager ? "<th>Aksi</th>" : ""}
                       </tr>
                     </thead>
@@ -891,12 +930,12 @@
             <div class="toolbar" style="margin-bottom:6px;">
               <div>
                 <h4 style="font-size:1rem;">${esc(pg.judul)}</h4>
-                <span style="font-size:0.78rem; color:var(--muted);">${esc(pg.tgl)}</span>
+                <span style="font-size:0.78rem; color:var(--muted);">${esc(formatTanggal(pg.tgl))}</span>
               </div>
               ${isManager ? `
                 <div style="display:flex; gap:6px;">
-                  <button class="btn-outline btn-sm" onclick="openPengumumanModal('${pg.id}')">Edit</button>
-                  ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deletePengumuman('${pg.id}')">Hapus</button>` : ""}
+                  <button class="btn-outline btn-sm" onclick="openPengumumanModal('${safeId(pg.id)}')">Edit</button>
+                  ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deletePengumuman('${safeId(pg.id)}')">Hapus</button>` : ""}
                 </div>
               ` : ""}
             </div>
@@ -909,7 +948,7 @@
   function renderKoreksi() {
     const select = document.getElementById("koreksiKkId");
     select.innerHTML = `<option value="">-- Umum / Tidak spesifik --</option>` +
-      db.kk.map(k => `<option value="${k.id}">${esc(k.kepala)}</option>`).join("");
+      db.kk.map(k => `<option value="${esc(k.id)}">${esc(k.kepala)}</option>`).join("");
 
     const isManager = role !== "warga";
     const isAdmin = role === "admin";
@@ -925,8 +964,8 @@
               </div>
               ${isManager ? `
                 <div style="display:flex; gap:6px; align-items:center;">
-                  ${k.status !== "selesai" ? `<button class="btn-primary btn-sm" onclick="markKoreksiSelesai('${k.id}')">Tandai Selesai</button>` : ""}
-                  ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deleteKoreksi('${k.id}')">Hapus</button>` : ""}
+                  ${k.status !== "selesai" ? `<button class="btn-primary btn-sm" onclick="markKoreksiSelesai('${safeId(k.id)}')">Tandai Selesai</button>` : ""}
+                  ${isAdmin ? `<button class="btn-danger btn-sm" onclick="deleteKoreksi('${safeId(k.id)}')">Hapus</button>` : ""}
                 </div>
               ` : ""}
             </div>
@@ -989,6 +1028,7 @@
 
   async function deleteKK(id) {
     if (role !== "admin") return;
+    if (!confirm("Hapus KK ini beserta data anggotanya? Tidak bisa dibatalkan.")) return;
     const { error } = await sb.from("kk").delete().eq("id", id);
     if (error) return showToast("Gagal hapus KK: " + error.message);
     db.kk = db.kk.filter(x => x.id !== id);
@@ -1046,6 +1086,7 @@
 
   async function deletePenduduk(id) {
     if (role !== "admin") return;
+    if (!confirm("Hapus anggota ini? Tidak bisa dibatalkan.")) return;
     const { error } = await sb.from("penduduk").delete().eq("id", id);
     if (error) return showToast("Gagal hapus anggota: " + error.message);
     db.penduduk = db.penduduk.filter(x => x.id !== id);
@@ -1058,7 +1099,7 @@
     const item = db.pengumuman.find(x => x.id === id);
     document.getElementById("pgIdInput").value = item ? item.id : "";
     document.getElementById("pgJudulInput").value = item ? (item.judul || "") : "";
-    document.getElementById("pgTglInput").value = item ? (item.tgl || "") : new Date().toISOString().slice(0, 10);
+    document.getElementById("pgTglInput").value = item ? (item.tgl || "") : hariIni();
     document.getElementById("pgIsiInput").value = item ? (item.isi || "") : "";
     openModal("pengumumanModal");
   }
@@ -1085,6 +1126,7 @@
 
   async function deletePengumuman(id) {
     if (role !== "admin") return;
+    if (!confirm("Hapus pengumuman ini?")) return;
     const { error } = await sb.from("pengumuman").delete().eq("id", id);
     if (error) return showToast("Gagal hapus pengumuman: " + error.message);
     db.pengumuman = db.pengumuman.filter(x => x.id !== id);
@@ -1119,6 +1161,7 @@
 
   async function deleteKoreksi(id) {
     if (role !== "admin") return;
+    if (!confirm("Hapus usulan ini?")) return;
     const { error } = await sb.from("koreksi").delete().eq("id", id);
     if (error) return showToast("Gagal hapus usulan: " + error.message);
     db.koreksi = db.koreksi.filter(x => x.id !== id);
