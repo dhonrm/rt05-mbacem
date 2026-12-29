@@ -28,6 +28,34 @@
       padding-bottom: 48px;
     }
 
+    /* Gerbang Login */
+    #authGate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    }
+    .auth-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 390px;
+      border-radius: 16px;
+      padding: 26px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .auth-card h1 { font-size: 1.25rem; color: var(--primary-dark); margin-bottom: 4px; }
+    .auth-card p { font-size: 0.85rem; color: var(--muted); margin-bottom: 18px; }
+    .auth-error {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+
     header {
       background: linear-gradient(135deg, var(--primary-dark), var(--primary));
       color: #fff;
@@ -245,110 +273,119 @@
 </head>
 <body>
 
-<header>
-  <div class="header-inner">
-    <div class="brand">
-      <h1>RT 05 Mbacem</h1>
-      <p>Desa Turi, Kec. Panekan, Kab. Magetan</p>
-    </div>
-    <div class="header-actions">
-      <span id="connBadge" class="badge offline"><span class="dot"></span> Memuat...</span>
-      <span id="roleBadge" class="badge">Warga</span>
-      <button class="btn-light btn-sm" onclick="syncFromCloud()">Refresh</button>
-      <button class="btn-light btn-sm manager-only hidden" onclick="exportPendudukCSV()">Export CSV</button>
-      <button id="loginBtn" class="btn-light btn-sm" onclick="openModal('loginModal')">Login PIN</button>
-      <button id="logoutBtn" class="btn-outline btn-sm hidden" style="color:#fff;border-color:rgba(255,255,255,0.5);" onclick="logout()">Logout</button>
-    </div>
-  </div>
-</header>
-
-<div class="container">
-  <div class="tabs">
-    <button class="tab-btn active" data-tab="ringkasan" onclick="switchTab('ringkasan')">Ringkasan</button>
-    <button class="tab-btn" data-tab="warga" onclick="switchTab('warga')">Data KK & Warga</button>
-    <button class="tab-btn" data-tab="pengumuman" onclick="switchTab('pengumuman')">Pengumuman</button>
-    <button class="tab-btn" data-tab="koreksi" onclick="switchTab('koreksi')">Koreksi Data</button>
-  </div>
-
-  <section id="tab-ringkasan">
-    <div class="kpi-grid" id="kpiGrid"></div>
-    <div class="card">
-      <div class="toolbar" style="margin-bottom:8px;">
-        <h3 style="font-size:1rem;">Pengumuman Terbaru</h3>
-        <button class="btn-outline btn-sm" onclick="switchTab('pengumuman')">Lihat Semua</button>
-      </div>
-      <div id="latestAnnouncements"></div>
-    </div>
-  </section>
-
-  <section id="tab-warga" class="hidden">
-    <div class="card">
-      <div class="toolbar" style="margin-bottom:0;">
-        <div class="filters">
-          <input type="text" id="searchInput" placeholder="Cari nama warga / kepala KK..." oninput="renderWarga()" />
-          <select id="filterKtp" onchange="renderWarga()">
-            <option value="">Semua Status KTP</option>
-            <option value="Asli RT 05">Asli RT 05</option>
-            <option value="Ngontrak">Ngontrak</option>
-          </select>
-          <select id="filterDomisili" onchange="renderWarga()">
-            <option value="">Semua Domisili</option>
-            <option value="Tinggal">Tinggal</option>
-            <option value="Merantau">Merantau</option>
-          </select>
-        </div>
-        <button class="btn-primary manager-only hidden" onclick="openKKModal()">+ Tambah KK</button>
-      </div>
-    </div>
-    <div id="kkList"></div>
-  </section>
-
-  <section id="tab-pengumuman" class="hidden">
-    <div class="toolbar">
-      <h3 style="font-size:1rem;">Daftar Pengumuman RT 05</h3>
-      <button class="btn-primary manager-only hidden" onclick="openPengumumanModal()">+ Buat Pengumuman</button>
-    </div>
-    <div id="pengumumanList"></div>
-  </section>
-
-  <section id="tab-koreksi" class="hidden">
-    <div class="card">
-      <h3 style="font-size:1rem; margin-bottom:10px;">Kirim Usulan Koreksi Data</h3>
-      <form onsubmit="submitKoreksi(event)">
-        <div class="form-group">
-          <label>Pilih Keluarga (KK)</label>
-          <select id="koreksiKkId"></select>
-        </div>
-        <div class="form-group">
-          <label>Isi Usulan / Perbaikan</label>
-          <textarea id="koreksiUsulan" rows="3" placeholder="Contoh: Tanggal lahir Budi seharusnya 12 Mei 1998..." required></textarea>
-        </div>
-        <button type="submit" class="btn-primary">Kirim Usulan</button>
-      </form>
-    </div>
-    <div class="card">
-      <h3 style="font-size:1rem; margin-bottom:10px;">Daftar Usulan Koreksi</h3>
-      <div id="koreksiList"></div>
-    </div>
-  </section>
-</div>
-
-<div class="modal-backdrop" id="loginModal">
-  <div class="modal" style="max-width:360px;">
-    <h3>Login Pengurus / Admin</h3>
-    <form onsubmit="handleLogin(event)">
+<!-- Gerbang Login Wajib (Supabase Auth) -->
+<div id="authGate">
+  <div class="auth-card">
+    <h1>Sistem Informasi RT 05 Mbacem</h1>
+    <p>Desa Turi, Kec. Panekan, Kab. Magetan. Silakan masuk untuk mengakses data warga.</p>
+    <div id="authError" class="auth-error hidden"></div>
+    <form onsubmit="handleAuthLogin(event)">
       <div class="form-group">
-        <label>Masukkan PIN</label>
-        <input type="password" id="pinInput" inputmode="numeric" placeholder="****" required />
+        <label>Email Akun</label>
+        <input type="email" id="authEmail" placeholder="contoh: warga@rt05mbacem.id" required autocomplete="username" />
       </div>
-      <div class="modal-actions">
-        <button type="button" class="btn-outline" onclick="closeModal('loginModal')">Batal</button>
-        <button type="submit" class="btn-primary">Masuk</button>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="authPassword" placeholder="Masukkan password" required autocomplete="current-password" />
       </div>
+      <button type="submit" id="authSubmitBtn" class="btn-primary" style="width:100%; justify-content:center; margin-top:6px;">
+        Masuk
+      </button>
     </form>
   </div>
 </div>
 
+<!-- Aplikasi Utama (hanya muncul setelah login sah) -->
+<div id="appShell" class="hidden">
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>RT 05 Mbacem</h1>
+        <p>Desa Turi, Kec. Panekan, Kab. Magetan</p>
+      </div>
+      <div class="header-actions">
+        <span id="connBadge" class="badge offline"><span class="dot"></span> Memuat...</span>
+        <span id="roleBadge" class="badge">Warga</span>
+        <button class="btn-light btn-sm" onclick="syncFromCloud()">Refresh</button>
+        <button class="btn-light btn-sm manager-only hidden" onclick="exportPendudukCSV()">Export CSV</button>
+        <button class="btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.5);" onclick="handleLogout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="ringkasan" onclick="switchTab('ringkasan')">Ringkasan</button>
+      <button class="tab-btn" data-tab="warga" onclick="switchTab('warga')">Data KK & Warga</button>
+      <button class="tab-btn" data-tab="pengumuman" onclick="switchTab('pengumuman')">Pengumuman</button>
+      <button class="tab-btn" data-tab="koreksi" onclick="switchTab('koreksi')">Koreksi Data</button>
+    </div>
+
+    <section id="tab-ringkasan">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:8px;">
+          <h3 style="font-size:1rem;">Pengumuman Terbaru</h3>
+          <button class="btn-outline btn-sm" onclick="switchTab('pengumuman')">Lihat Semua</button>
+        </div>
+        <div id="latestAnnouncements"></div>
+      </div>
+    </section>
+
+    <section id="tab-warga" class="hidden">
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:0;">
+          <div class="filters">
+            <input type="text" id="searchInput" placeholder="Cari nama warga / kepala KK..." oninput="renderWarga()" />
+            <select id="filterKtp" onchange="renderWarga()">
+              <option value="">Semua Status KTP</option>
+              <option value="Asli RT 05">Asli RT 05</option>
+              <option value="Ngontrak">Ngontrak</option>
+            </select>
+            <select id="filterDomisili" onchange="renderWarga()">
+              <option value="">Semua Domisili</option>
+              <option value="Tinggal">Tinggal</option>
+              <option value="Merantau">Merantau</option>
+            </select>
+          </div>
+          <button class="btn-primary manager-only hidden" onclick="openKKModal()">+ Tambah KK</button>
+        </div>
+      </div>
+      <div id="kkList"></div>
+    </section>
+
+    <section id="tab-pengumuman" class="hidden">
+      <div class="toolbar">
+        <h3 style="font-size:1rem;">Daftar Pengumuman RT 05</h3>
+        <button class="btn-primary manager-only hidden" onclick="openPengumumanModal()">+ Buat Pengumuman</button>
+      </div>
+      <div id="pengumumanList"></div>
+    </section>
+
+    <section id="tab-koreksi" class="hidden">
+      <div class="card">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Kirim Usulan Koreksi Data</h3>
+        <form onsubmit="submitKoreksi(event)">
+          <div class="form-group">
+            <label>Pilih Keluarga (KK)</label>
+            <select id="koreksiKkId"></select>
+          </div>
+          <div class="form-group">
+            <label>Isi Usulan / Perbaikan</label>
+            <textarea id="koreksiUsulan" rows="3" placeholder="Contoh: Tanggal lahir Budi seharusnya 12 Mei 1998..." required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Kirim Usulan</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Daftar Usulan Koreksi</h3>
+        <div id="koreksiList"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Modal KK -->
 <div class="modal-backdrop" id="kkModal">
   <div class="modal">
     <h3 id="kkModalTitle">Tambah Kartu Keluarga (KK)</h3>
@@ -381,6 +418,7 @@
   </div>
 </div>
 
+<!-- Modal Penduduk -->
 <div class="modal-backdrop" id="pendudukModal">
   <div class="modal">
     <h3 id="pendudukModalTitle">Tambah Anggota Keluarga</h3>
@@ -455,6 +493,7 @@
   </div>
 </div>
 
+<!-- Modal Pengumuman -->
 <div class="modal-backdrop" id="pengumumanModal">
   <div class="modal">
     <h3 id="pengumumanModalTitle">Buat Pengumuman</h3>
@@ -485,20 +524,11 @@
 <script>
   const SUPABASE_URL = "https://caxswfatqkjtxtwokjvq.supabase.co";
   const SUPABASE_KEY = "sb_publishable_j1iTtKtAfskPsg2fkrGm0w_4tRRQyKu";
-  const PIN_PENGURUS = "1234";
-  const PIN_ADMIN = "5678";
-  const LOCAL_KEY = "rt05_mbacem_data_v1";
   const DEFAULT_ALAMAT_RT05 = "Dsn Keniten RT005 RW004 desa Turi Kec. Panekan Kab. Magetan Jawa Timur";
 
-  let sb = null;
-  try {
-    if (window.supabase && SUPABASE_URL && SUPABASE_KEY) {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    }
-  } catch (e) {
-    console.warn("Supabase init failed:", e);
-  }
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+  let currentUser = null;
   let role = "warga";
   let isOnline = false;
   let openKK = {};
@@ -515,11 +545,18 @@
     el._t = setTimeout(() => el.classList.remove("show"), 3000);
   }
 
+  function showAuthError(msg) {
+    const el = document.getElementById("authError");
+    if (!msg) { el.classList.add("hidden"); el.textContent = ""; return; }
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
   function setConnBadge(online) {
     isOnline = online;
     const b = document.getElementById("connBadge");
     b.className = "badge " + (online ? "online" : "offline");
-    b.innerHTML = `<span class="dot"></span> ${online ? "Online • Supabase" : "Offline • Lokal"}`;
+    b.innerHTML = `<span class="dot"></span> ${online ? "Online • Aman" : "Terputus"}`;
   }
 
   function hitungUsia(tgl) {
@@ -533,29 +570,80 @@
     return age >= 0 ? `${age} th` : "-";
   }
 
-  function saveLocal() { localStorage.setItem(LOCAL_KEY, JSON.stringify(db)); }
+  async function initAuth() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && session.user) {
+      await enterApp(session.user);
+    } else {
+      showAuthGate();
+    }
+  }
 
-  function loadLocal() {
+  function showAuthGate() {
+    currentUser = null;
+    role = "warga";
+    db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
+    document.getElementById("appShell").classList.add("hidden");
+    document.getElementById("authGate").classList.remove("hidden");
+  }
+
+  async function handleAuthLogin(e) {
+    e.preventDefault();
+    showAuthError("");
+    const btn = document.getElementById("authSubmitBtn");
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+
+    btn.disabled = true;
+    btn.textContent = "Memeriksa...";
     try {
-      const raw = localStorage.getItem(LOCAL_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        db = {
-          kk: Array.isArray(parsed.kk) ? parsed.kk : [],
-          penduduk: Array.isArray(parsed.penduduk) ? parsed.penduduk : [],
-          pengumuman: Array.isArray(parsed.pengumuman) ? parsed.pengumuman : [],
-          koreksi: Array.isArray(parsed.koreksi) ? parsed.koreksi : []
-        };
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error || !data.user) {
+        showAuthError("Email atau password salah.");
+        return;
       }
-    } catch (e) {}
+      document.getElementById("authPassword").value = "";
+      await enterApp(data.user);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Masuk";
+    }
+  }
+
+  async function enterApp(user) {
+    currentUser = user;
+    const { data: roleRow, error: roleErr } = await sb
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .single();
+
+    if (roleErr || !roleRow) {
+      await sb.auth.signOut();
+      showAuthError("Akun belum memiliki izin akses di user_roles.");
+      showAuthGate();
+      return;
+    }
+
+    role = roleRow.role;
+    document.getElementById("authGate").classList.add("hidden");
+    document.getElementById("appShell").classList.remove("hidden");
+    applyRoleUI();
+    await syncFromCloud();
+  }
+
+  async function handleLogout() {
+    await sb.auth.signOut();
+    showAuthGate();
+    showToast("Berhasil keluar.");
   }
 
   async function syncFromCloud() {
-    if (!sb) { setConnBadge(false); renderAll(); return; }
+    if (!currentUser) return;
     try {
       const [kkRes, pRes, pgRes, kRes] = await Promise.all([
-        sb.from("kk").select("*").order("kepala", { ascending: true }),
-        sb.from("penduduk").select("*").order("nama", { ascending: true }),
+        sb.rpc("get_kk_list"),
+        sb.rpc("get_penduduk_list"),
         sb.from("pengumuman").select("*").order("tgl", { ascending: false }),
         sb.from("koreksi").select("*").order("created_at", { ascending: false })
       ]);
@@ -566,14 +654,12 @@
       db.penduduk = pRes.data || [];
       db.pengumuman = pgRes.data || [];
       db.koreksi = kRes.data || [];
-      saveLocal();
       setConnBadge(true);
       renderAll();
     } catch (err) {
       console.warn("Supabase sync error:", err);
       setConnBadge(false);
-      renderAll();
-      showToast("Gagal tersambung ke Supabase, memakai data lokal.");
+      showToast("Gagal memuat data dari Supabase: " + (err.message || err));
     }
   }
 
@@ -655,26 +741,11 @@
   function applyRoleUI() {
     const label = role === "admin" ? "Admin" : role === "pengurus" ? "Pengurus" : "Warga";
     document.getElementById("roleBadge").textContent = label;
-    document.getElementById("loginBtn").classList.toggle("hidden", role !== "warga");
-    document.getElementById("logoutBtn").classList.toggle("hidden", role === "warga");
     document.querySelectorAll(".manager-only").forEach(el => {
       el.classList.toggle("hidden", role === "warga");
     });
     renderAll();
   }
-
-  function handleLogin(e) {
-    e.preventDefault();
-    const pin = document.getElementById("pinInput").value.trim();
-    if (pin === PIN_ADMIN) { role = "admin"; showToast("Login sebagai Admin berhasil."); }
-    else if (pin === PIN_PENGURUS) { role = "pengurus"; showToast("Login sebagai Pengurus berhasil."); }
-    else { showToast("PIN salah."); return; }
-    document.getElementById("pinInput").value = "";
-    closeModal("loginModal");
-    applyRoleUI();
-  }
-
-  function logout() { role = "warga"; showToast("Kembali ke mode Warga."); applyRoleUI(); }
 
   function switchTab(name) {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
@@ -751,7 +822,7 @@
             <strong>${esc(m.nama)}</strong><br/>
             <span style="font-size:0.78rem; color:var(--muted);">${esc(m.hub || "-")}${m.hub_ket ? " (" + esc(m.hub_ket) + ")" : ""}</span>
           </td>
-          <td>${hitungUsia(m.tgl_lahir)}</td>
+          <td>${isManager ? hitungUsia(m.tgl_lahir) : `<span class="protected">Terlindungi</span>`}</td>
           ${isManager ? `<td>${esc(m.tgl_lahir || "-")}</td>` : ""}
           <td>
             <span class="pill ${m.ktp === "Asli RT 05" ? "pill-green" : "pill-amber"}">${esc(m.ktp)}</span>
@@ -905,14 +976,12 @@
       kepala: document.getElementById("kkKepalaInput").value.trim(),
       alamat: alamatVal
     };
-    if (sb && isOnline) {
-      const { error } = await sb.from("kk").upsert(row);
-      if (error) return showToast("Gagal simpan ke Supabase: " + error.message);
-    }
+    const { error } = await sb.from("kk").upsert(row);
+    if (error) return showToast("Gagal simpan ke Supabase: " + error.message);
+
     const idx = db.kk.findIndex(x => x.id === id);
     if (idx >= 0) db.kk[idx] = { ...db.kk[idx], ...row };
     else db.kk.push(row);
-    saveLocal();
     closeModal("kkModal");
     showToast("Data KK disimpan.");
     renderAll();
@@ -920,13 +989,10 @@
 
   async function deleteKK(id) {
     if (role !== "admin") return;
-    if (sb && isOnline) {
-      const { error } = await sb.from("kk").delete().eq("id", id);
-      if (error) return showToast("Gagal hapus KK: " + error.message);
-    }
+    const { error } = await sb.from("kk").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus KK: " + error.message);
     db.kk = db.kk.filter(x => x.id !== id);
     db.penduduk = db.penduduk.filter(p => p.kk_id !== id);
-    saveLocal();
     showToast("Data KK dihapus.");
     renderAll();
   }
@@ -966,15 +1032,13 @@
       hp: document.getElementById("pHpInput").value.trim(),
       ket: document.getElementById("pKetInput").value.trim() || "-"
     };
-    if (sb && isOnline) {
-      const { error } = await sb.from("penduduk").upsert(row);
-      if (error) return showToast("Gagal simpan ke Supabase: " + error.message);
-    }
+    const { error } = await sb.from("penduduk").upsert(row);
+    if (error) return showToast("Gagal simpan ke Supabase: " + error.message);
+
     const idx = db.penduduk.findIndex(x => x.id === id);
     if (idx >= 0) db.penduduk[idx] = { ...db.penduduk[idx], ...row };
     else db.penduduk.push(row);
     openKK[row.kk_id] = true;
-    saveLocal();
     closeModal("pendudukModal");
     showToast("Data anggota disimpan.");
     renderAll();
@@ -982,12 +1046,9 @@
 
   async function deletePenduduk(id) {
     if (role !== "admin") return;
-    if (sb && isOnline) {
-      const { error } = await sb.from("penduduk").delete().eq("id", id);
-      if (error) return showToast("Gagal hapus anggota: " + error.message);
-    }
+    const { error } = await sb.from("penduduk").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus anggota: " + error.message);
     db.penduduk = db.penduduk.filter(x => x.id !== id);
-    saveLocal();
     showToast("Anggota dihapus.");
     renderAll();
   }
@@ -1011,14 +1072,12 @@
       tgl: document.getElementById("pgTglInput").value,
       isi: document.getElementById("pgIsiInput").value.trim()
     };
-    if (sb && isOnline) {
-      const { error } = await sb.from("pengumuman").upsert(row);
-      if (error) return showToast("Gagal simpan pengumuman: " + error.message);
-    }
+    const { error } = await sb.from("pengumuman").upsert(row);
+    if (error) return showToast("Gagal simpan pengumuman: " + error.message);
+
     const idx = db.pengumuman.findIndex(x => x.id === id);
     if (idx >= 0) db.pengumuman[idx] = { ...db.pengumuman[idx], ...row };
     else db.pengumuman.unshift(row);
-    saveLocal();
     closeModal("pengumumanModal");
     showToast("Pengumuman disimpan.");
     renderAll();
@@ -1026,12 +1085,9 @@
 
   async function deletePengumuman(id) {
     if (role !== "admin") return;
-    if (sb && isOnline) {
-      const { error } = await sb.from("pengumuman").delete().eq("id", id);
-      if (error) return showToast("Gagal hapus pengumuman: " + error.message);
-    }
+    const { error } = await sb.from("pengumuman").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus pengumuman: " + error.message);
     db.pengumuman = db.pengumuman.filter(x => x.id !== id);
-    saveLocal();
     showToast("Pengumuman dihapus.");
     renderAll();
   }
@@ -1044,44 +1100,33 @@
       usulan: document.getElementById("koreksiUsulan").value.trim(),
       status: "pending"
     };
-    if (sb && isOnline) {
-      const { error } = await sb.from("koreksi").insert(row);
-      if (error) return showToast("Gagal kirim koreksi: " + error.message);
-    }
+    const { error } = await sb.from("koreksi").insert(row);
+    if (error) return showToast("Gagal kirim koreksi: " + error.message);
     db.koreksi.unshift(row);
     document.getElementById("koreksiUsulan").value = "";
-    saveLocal();
     showToast("Usulan koreksi terkirim.");
     renderKoreksi();
   }
 
   async function markKoreksiSelesai(id) {
-    if (sb && isOnline) {
-      const { error } = await sb.from("koreksi").update({ status: "selesai" }).eq("id", id);
-      if (error) return showToast("Gagal update status: " + error.message);
-    }
+    const { error } = await sb.from("koreksi").update({ status: "selesai" }).eq("id", id);
+    if (error) return showToast("Gagal update status: " + error.message);
     const item = db.koreksi.find(x => x.id === id);
     if (item) item.status = "selesai";
-    saveLocal();
     showToast("Status diperbarui.");
     renderKoreksi();
   }
 
   async function deleteKoreksi(id) {
     if (role !== "admin") return;
-    if (sb && isOnline) {
-      const { error } = await sb.from("koreksi").delete().eq("id", id);
-      if (error) return showToast("Gagal hapus usulan: " + error.message);
-    }
+    const { error } = await sb.from("koreksi").delete().eq("id", id);
+    if (error) return showToast("Gagal hapus usulan: " + error.message);
     db.koreksi = db.koreksi.filter(x => x.id !== id);
-    saveLocal();
     showToast("Usulan dihapus.");
     renderKoreksi();
   }
 
-  loadLocal();
-  applyRoleUI();
-  syncFromCloud();
+  initAuth();
 </script>
 </body>
 </html>
