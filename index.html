@@ -334,6 +334,7 @@
 
     <section id="tab-ringkasan">
       <div id="kpiGrid"></div>
+      <div class="card" id="jkBox"></div>
       <div class="card">
         <div class="toolbar" style="margin-bottom:8px;">
           <h3 style="font-size:1rem;">Pengumuman Terbaru</h3>
@@ -490,6 +491,14 @@
         <label>Nama Lengkap *</label>
         <input type="text" id="pNamaInput" required />
       </div>
+      <div class="form-group">
+        <label>Jenis Kelamin *</label>
+        <select id="pJkInput" required>
+          <option value="">-- pilih --</option>
+          <option value="L">Laki-laki</option>
+          <option value="P">Perempuan</option>
+        </select>
+      </div>
       <div class="form-row">
         <div class="form-group">
           <label>Tempat Lahir</label>
@@ -644,6 +653,31 @@
     const m = now.getMonth() - birth.getMonth();
     if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
     return age >= 0 ? `${age} th` : "-";
+  }
+
+  const namaJk = (v) => v === "L" ? "Laki-laki" : v === "P" ? "Perempuan" : "";
+
+  async function muatJk() {
+    const box = document.getElementById("jkBox");
+    const { data, error } = await sb.rpc("ringkasan_jk");
+    if (error) { box.innerHTML = `<p style="color:var(--muted);">Jumlah laki-laki dan perempuan gagal dimuat.</p>`; return; }
+    const hit = (jk, kel) => (data || []).filter(x => x.jk === jk && (kel === undefined || x.kelompok === kel))
+      .reduce((t, x) => t + Number(x.jumlah), 0);
+    const baris = (label, kel) => `<tr><td>${label}</td><td>${hit("L", kel)}</td><td>${hit("P", kel)}</td><td>${hit("L", kel) + hit("P", kel)}</td></tr>`;
+    const tanpaTgl = hit("L", null) + hit("P", null);
+    const tanpaJk = (data || []).filter(x => !x.jk).reduce((t, x) => t + Number(x.jumlah), 0);
+    box.innerHTML = `
+      <h3 style="margin-bottom:8px;">Laki-laki dan Perempuan</h3>
+      <table style="min-width:0; width:100%;">
+        <thead><tr><th></th><th>Laki-laki</th><th>Perempuan</th><th>Jumlah</th></tr></thead>
+        <tbody>
+          ${baris("Dewasa (17 th ke atas)", "dewasa")}
+          ${baris("Anak (di bawah 17 th)", "anak")}
+          ${tanpaTgl ? baris("Tanggal lahir kosong", null) : ""}
+          ${baris("<strong>Total</strong>")}
+        </tbody>
+      </table>
+      ${tanpaJk ? `<p style="color:var(--muted); font-size:0.85rem; margin-top:8px;">${tanpaJk} orang belum diisi jenis kelaminnya.</p>` : ""}`;
   }
 
   async function initAuth() {
@@ -804,7 +838,7 @@
       return String(a[0]).localeCompare(String(b[0]), "id");
     });
 
-    const headers = ["nama", "tgl_lahir", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
+    const headers = ["nama", "jenis_kelamin", "tgl_lahir", "usia", "hub", "ktp", "domisili", "kepala_kk", "no_kk", "nik", "hp"];
     const lines = [headers.join(",")];
 
     for (const [, members] of sortedGroups) {
@@ -818,7 +852,7 @@
       for (const p of orderedMembers) {
         const kk = kkMap[String(p.kk_id || "")] || {};
         const row = [
-          p.nama, p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
+          p.nama, namaJk(p.jk), p.tgl_lahir || "", hitungUsia(p.tgl_lahir), p.hub, p.ktp, p.domisili,
           kk.kepala || "", kk.no_kk || "", p.nik || "", p.hp || ""
         ].map(csvCell);
         lines.push(row.join(","));
@@ -875,6 +909,8 @@
       </div>
     `;
 
+    muatJk();
+
     const latest = db.pengumuman.slice(0, 3);
     document.getElementById("latestAnnouncements").innerHTML = latest.length
       ? latest.map(pg => `
@@ -919,7 +955,7 @@
         <tr>
           <td>
             <strong>${esc(m.nama)}</strong><br/>
-            <span style="font-size:0.78rem; color:var(--muted);">${esc(m.hub || "-")}${m.hub_ket ? " (" + esc(m.hub_ket) + ")" : ""}</span>
+            <span style="font-size:0.78rem; color:var(--muted);">${esc(m.hub || "-")}${m.hub_ket ? " (" + esc(m.hub_ket) + ")" : ""} • ${namaJk(m.jk) || "Jenis kelamin belum diisi"}</span>
           </td>
           ${isManager ? `<td>${hitungUsia(m.tgl_lahir)}</td>` : ""}
           ${isManager ? `<td>${esc(formatTanggal(m.tgl_lahir))}</td>` : ""}
@@ -1103,6 +1139,7 @@
     document.getElementById("pIdInput").value = item ? item.id : "";
     document.getElementById("pKkIdInput").value = kkId;
     document.getElementById("pNamaInput").value = item ? (item.nama || "") : "";
+    document.getElementById("pJkInput").value = item ? (item.jk || "") : "";
     document.getElementById("pTempatInput").value = item ? (item.tempat_lahir || "") : "";
     document.getElementById("pTglInput").value = item ? (item.tgl_lahir || "") : "";
     document.getElementById("pHubInput").value = item ? (item.hub || "Anak") : "Anak";
@@ -1122,6 +1159,7 @@
       id,
       kk_id: document.getElementById("pKkIdInput").value,
       nama: document.getElementById("pNamaInput").value.trim(),
+      jk: document.getElementById("pJkInput").value,
       tempat_lahir: document.getElementById("pTempatInput").value.trim(),
       tgl_lahir: document.getElementById("pTglInput").value || null,
       hub: document.getElementById("pHubInput").value,
