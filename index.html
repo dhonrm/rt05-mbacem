@@ -324,7 +324,8 @@
     <div class="tabs">
       <button class="tab-btn active" data-tab="ringkasan" onclick="switchTab('ringkasan')">Ringkasan</button>
       <button class="tab-btn" data-tab="warga" onclick="switchTab('warga')">Data KK & Warga</button>
-      <button class="tab-btn" data-tab="iuran" onclick="switchTab('iuran'); muatIuran()">Iuran</button>
+      <button class="tab-btn" data-tab="iuran" onclick="switchTab('iuran'); muatKas()">Laporan Kas</button>
+      <button class="tab-btn" data-tab="notulen" onclick="switchTab('notulen'); muatNotulen()">Notulen Rapat</button>
       <button class="tab-btn" data-tab="pengumuman" onclick="switchTab('pengumuman')">Pengumuman</button>
       <button class="tab-btn" data-tab="koreksi" onclick="switchTab('koreksi')">Koreksi Data</button>
     </div>
@@ -363,39 +364,51 @@
     </section>
 
     <section id="tab-iuran" class="hidden">
-      <p id="iuranGalat" style="color:var(--danger); font-size:0.88rem;"></p>
-      <div class="kpi-grid" id="iuranRingkas"></div>
-      <div id="iuranPengurus" class="hidden">
-        <div class="card">
-          <input type="text" id="cariRumah" placeholder="Cari kode / nama rumah..." oninput="renderRumah()" />
-          <div id="iuranCatat" class="hidden">
-            <form onsubmit="tambahRumah(event)" style="display:flex; gap:8px; margin-top:10px;">
-              <input type="text" id="rumahNama" placeholder="Nama penanggung jawab rumah baru" required />
-              <button type="submit" class="btn-primary" style="white-space:nowrap;">+ Rumah</button>
-            </form>
-            <details style="margin-top:10px;"><summary style="cursor:pointer; font-size:0.88rem;">Saldo awal &amp; nominal iuran</summary>
-              <form onsubmit="simpanAturan(event)" class="form-row" style="margin-top:8px;">
-                <div class="form-group"><label>Saldo awal (Rp)</label><input type="number" id="saldoAwalInput" min="0" required /></div>
-                <div class="form-group"><label>Iuran per rumah per bulan (Rp)</label><input type="number" id="nominalInput" min="1" required /></div>
-                <button type="submit" class="btn-primary">Simpan</button>
-              </form>
-            </details>
+      <p id="kasGalat" style="color:var(--danger); font-size:0.88rem;"></p>
+      <div class="card">
+        <div class="form-group"><label>Laporan bulan</label><input type="month" id="kasBulan" onchange="muatKas()" /></div>
+        <div id="kasLaporan"></div>
+      </div>
+      <div id="kasInput" class="card hidden">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Catat Uang</h3>
+        <form onsubmit="simpanKas(event)">
+          <div class="form-group"><label>Jenis</label><select id="kasJenis"><option value="kas_masuk">Pemasukan</option><option value="kas_keluar">Pengeluaran</option></select></div>
+          <div class="form-row">
+            <div class="form-group"><label>Tanggal (kosong = hari ini)</label><input type="date" id="kasTgl" /></div>
+            <div class="form-group"><label>Jumlah (Rp)</label><input type="number" id="kasJumlah" min="1" required /></div>
           </div>
-        </div>
+          <div class="form-group"><label>Keterangan</label><input type="text" id="kasKet" placeholder="Contoh: Iuran rapat Januari" required /></div>
+          <button type="submit" class="btn-primary">Simpan</button>
+        </form>
+        <details style="margin-top:14px;"><summary style="cursor:pointer; font-size:0.88rem;">Saldo awal (diisi sekali saat mulai)</summary>
+          <form onsubmit="simpanSaldo(event)" style="display:flex; gap:8px; margin-top:8px;">
+            <input type="number" id="saldoAwalInput" min="0" required /><button type="submit" class="btn-primary">Simpan</button>
+          </form>
+        </details>
+      </div>
+      <div id="kasRumah" class="card hidden">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Daftar Rumah</h3>
+        <input type="text" id="cariRumah" placeholder="Cari kode / nama rumah..." oninput="renderRumah()" />
+        <form id="formRumah" class="hidden" onsubmit="tambahRumah(event)" style="display:flex; gap:8px; margin-top:10px;">
+          <input type="text" id="rumahNama" placeholder="Nama penanggung jawab" required />
+          <button type="submit" class="btn-primary" style="white-space:nowrap;">+ Rumah</button>
+        </form>
         <div id="rumahList"></div>
       </div>
-      <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:8px;">Pengeluaran Kas</h3>
-        <form id="formKeluar" class="hidden" onsubmit="simpanKeluar(event)">
-          <div class="form-row">
-            <div class="form-group"><label>Tanggal (kosong = hari ini)</label><input type="date" id="keluarTgl" /></div>
-            <div class="form-group"><label>Jumlah (Rp)</label><input type="number" id="keluarJumlah" min="1" required /></div>
-          </div>
-          <div class="form-group"><label>Keperluan</label><input type="text" id="keluarKeperluan" required /></div>
-          <button type="submit" class="btn-primary">Catat Pengeluaran</button>
-        </form>
-        <div id="keluarList"></div>
-      </div>
+    </section>
+
+    <section id="tab-notulen" class="hidden">
+      <p id="notulenGalat" style="color:var(--danger); font-size:0.88rem;"></p>
+      <form id="formNotulen" class="card hidden" onsubmit="simpanNotulen(event)">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Tulis Notulen Rapat</h3>
+        <input type="hidden" id="notulenId" />
+        <div class="form-group"><label>Tanggal rapat</label><input type="date" id="notulenTgl" required /></div>
+        <div class="form-group"><label>Judul</label><input type="text" id="notulenJudul" placeholder="Contoh: Rapat rutin Januari 2027" required /></div>
+        <div class="form-group"><label>Hasil rapat</label><textarea id="notulenIsi" rows="6" placeholder="1. ...&#10;2. ..." required></textarea></div>
+        <button type="submit" class="btn-primary">Simpan</button>
+        <button type="button" id="notulenBatal" class="btn-outline hidden" onclick="batalNotulen()">Batal edit</button>
+      </form>
+      <div id="notulenList"></div>
     </section>
 
     <section id="tab-pengumuman" class="hidden">
@@ -643,8 +656,11 @@
     role = "warga";
     db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
     openKK = {};
-    iuran = { ringkas: null, rumah: [], kk: [], keluar: [], galat: "" };
-    renderIuran();
+    kas = { lap: null, aturan: null, rumah: [], kk: [], notulen: [], galatKas: "", galatNot: "" };
+    document.getElementById("kasBulan").value = "";
+    batalNotulen();
+    renderKas();
+    renderNotulen();
     document.getElementById("searchInput").value = "";
     renderAll();
     switchTab("ringkasan");
@@ -722,7 +738,7 @@
       db.koreksi = kRes.data || [];
       setConnBadge(true);
       renderAll();
-      await muatIuran();
+      await Promise.all([muatKas(), muatNotulen()]);
     } catch (err) {
       console.warn("Supabase sync error:", err);
       setConnBadge(false);
@@ -825,7 +841,7 @@
 
   function switchTab(name) {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-    ["ringkasan", "warga", "iuran", "pengumuman", "koreksi"].forEach(t => {
+    ["ringkasan", "warga", "iuran", "notulen", "pengumuman", "koreksi"].forEach(t => {
       document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
     });
   }
@@ -1209,144 +1225,168 @@
     renderKoreksi();
   }
 
-  // ===== IURAN =====
-  let iuran = { ringkas: null, rumah: [], kk: [], keluar: [], galat: "" };
-  const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
-  const bulanTahun = (t) => t ? formatTanggal(t).replace(/^\d+ /, "") : "-";
+  // ===== LAPORAN KAS, RUMAH, NOTULEN =====
+  let kas = { lap: null, aturan: null, rumah: [], kk: [], notulen: [], galatKas: "", galatNot: "" };
+  const rp = (n) => (n < 0 ? "-" : "") + "Rp" + Math.abs(Number(n || 0)).toLocaleString("id-ID");
   const bisaLihat = () => ["admin", "pengurus", "bendahara"].includes(role);
-  const bisaCatat = () => ["admin", "bendahara"].includes(role);
+  const bisaUang = () => ["admin", "bendahara"].includes(role);
+  const bisaNotulen = () => ["admin", "pengurus"].includes(role);
+  const $id = (id) => document.getElementById(id);
 
-  async function muatIuran() {
+  async function muatKas() {
     if (!currentUser) return;
-    const r = await sb.rpc("ringkasan_iuran");
-    if (r.error) { iuran.galat = r.error.message; return renderIuran(); }
-    iuran.galat = ""; iuran.ringkas = r.data;
-    iuran.keluar = r.data.daftar_keluar || [];
+    if (!$id("kasBulan").value) $id("kasBulan").value = hariIni().slice(0, 7);
+    const l = await sb.rpc("laporan_kas", { p_bulan: $id("kasBulan").value + "-01" });
+    kas.galatKas = l.error ? l.error.message : ""; kas.lap = l.data || null;
     if (bisaLihat()) {
-      const [s, k] = await Promise.all([
-        sb.rpc("status_rumah"),
-        bisaCatat() ? sb.from("kas_keluar").select("*").order("tgl", { ascending: false }) : Promise.resolve({ data: null })
+      const [r, a, k] = await Promise.all([
+        sb.from("rumah").select("*"),
+        sb.from("pengaturan_iuran").select("*").eq("id", 1).single(),
+        bisaNotulen() ? sb.from("kk").select("id,kepala,rumah_id").order("kepala") : Promise.resolve({ data: [] })
       ]);
-      if (s.error || k.error) iuran.galat = (s.error || k.error).message;
-      iuran.rumah = s.data || [];
-      if (k.data) iuran.keluar = k.data;
-      iuran.kk = ["admin", "pengurus"].includes(role) ? ((await sb.from("kk").select("id,kepala,rumah_id").order("kepala")).data || []) : [];
+      if (r.error) kas.galatKas = r.error.message;
+      kas.rumah = (r.data || []).sort((x, y) => x.kode.localeCompare(y.kode, "id", { numeric: true }));
+      kas.aturan = a.data || null; kas.kk = k.data || [];
     }
-    renderIuran();
+    renderKas();
   }
 
-  function renderIuran() {
-    const x = iuran.ringkas;
-    const el = (id) => document.getElementById(id);
-    el("iuranGalat").textContent = iuran.galat ? "Iuran gagal dimuat: " + iuran.galat : "";
-    const kotak = (l, v) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div></div>`;
-    el("iuranRingkas").innerHTML = !x ? "" :
-      kotak("Sudah bayar " + bulanTahun(x.bulan), `${x.sudah} / ${x.rumah} rumah`) +
-      kotak("Sisa kas", rp(x.sisa)) + kotak("Iuran masuk", rp(x.masuk)) + kotak("Pengeluaran", rp(x.keluar)) + kotak("Saldo awal", rp(x.saldo_awal));
-    el("iuranPengurus").classList.toggle("hidden", !bisaLihat());
-    el("iuranCatat").classList.toggle("hidden", !bisaCatat());
-    el("formKeluar").classList.toggle("hidden", !bisaCatat());
-    if (x && bisaCatat() && !el("saldoAwalInput").matches(":focus")) {
-      el("saldoAwalInput").value = x.saldo_awal; el("nominalInput").value = x.nominal;
-    }
+  async function muatNotulen() {
+    if (!currentUser) return;
+    const n = await sb.from("notulen").select("*").order("tgl", { ascending: false });
+    kas.galatNot = n.error ? n.error.message : ""; kas.notulen = n.data || [];
+    renderNotulen();
+  }
+
+  function barisKas(list, tabel) {
+    return list.length ? list.map(x => `
+      <div style="display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--border); font-size:0.88rem;">
+        <div>${esc(x.keterangan)}<div class="kk-meta">${esc(formatTanggal(x.tgl))}</div></div>
+        <div style="text-align:right;">${rp(x.jumlah)}${role === "admin" ? `<br><button class="btn-danger btn-sm" onclick="hapusKas('${tabel}', '${safeId(x.id)}')">Hapus</button>` : ""}</div>
+      </div>`).join("") : `<p class="kk-meta">Tidak ada.</p>`;
+  }
+
+  function renderKas() {
+    const x = kas.lap;
+    $id("kasGalat").textContent = kas.galatKas ? "Gagal dimuat: " + kas.galatKas : "";
+    const baris = (l, v, tebal) => `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); ${tebal ? "font-weight:800; font-size:1.1rem;" : ""}"><span>${l}</span><span>${rp(v)}</span></div>`;
+    $id("kasLaporan").innerHTML = !x ? "" :
+      baris("Saldo awal", x.saldo_awal) + baris("Pemasukan", x.masuk) + baris("Pengeluaran", x.keluar) + baris("Saldo akhir", x.saldo_akhir, true) +
+      `<h4 style="margin-top:14px;">Rincian pemasukan</h4>${barisKas(x.daftar_masuk, "kas_masuk")}
+       <h4 style="margin-top:14px;">Rincian pengeluaran</h4>${barisKas(x.daftar_keluar, "kas_keluar")}`;
+    $id("kasInput").classList.toggle("hidden", !bisaUang());
+    $id("kasRumah").classList.toggle("hidden", !bisaLihat());
+    $id("formRumah").classList.toggle("hidden", !bisaUang());
+    if (kas.aturan && !$id("saldoAwalInput").matches(":focus")) $id("saldoAwalInput").value = kas.aturan.saldo_awal;
     renderRumah();
-    el("keluarList").innerHTML = iuran.keluar.length ? iuran.keluar.map(k => `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:0.88rem;">
-        <div>${esc(k.keperluan)}<div class="kk-meta">${esc(formatTanggal(k.tgl))}</div></div>
-        <div>${rp(k.jumlah)} ${role === "admin" ? `<button class="btn-danger btn-sm" onclick="hapusKeluar('${safeId(k.id)}')">Hapus</button>` : ""}</div>
-      </div>`).join("") : `<p class="kk-meta">Belum ada pengeluaran.</p>`;
   }
 
   function renderRumah() {
-    const el = document.getElementById("rumahList");
-    if (!bisaLihat()) { el.innerHTML = ""; return; }
-    const q = document.getElementById("cariRumah").value.toLowerCase();
-    const list = iuran.rumah.filter(r => !q || `${r.kode} ${r.penanggung_jawab} ${r.isi_kk || ""}`.toLowerCase().includes(q));
-    const aturKK = ["admin", "pengurus"].includes(role);
-    el.innerHTML = list.length ? list.map(r => {
+    if (!bisaLihat()) { $id("rumahList").innerHTML = ""; return; }
+    const q = $id("cariRumah").value.toLowerCase();
+    const list = kas.rumah.filter(r => !q || `${r.kode} ${r.penanggung_jawab}`.toLowerCase().includes(q));
+    $id("rumahList").innerHTML = list.length ? list.map(r => {
       const id = safeId(r.id);
-      const status = !r.ditagih ? `<span class="pill pill-gray">Tidak ditagih</span>`
-        : r.tunggakan > 0 ? `<span class="pill pill-amber">Nunggak ${r.tunggakan} bulan (${rp(r.tunggakan * (iuran.ringkas?.nominal || 0))})</span>`
-        : r.sampai ? `<span class="pill pill-green">Lunas s.d. ${bulanTahun(r.sampai)}</span>`
-        : `<span class="pill pill-blue">Belum waktunya</span>`;
-      return `<div class="card">
-        <div style="font-weight:700;">${esc(r.kode)} · ${esc(r.penanggung_jawab)}</div>
-        <div style="margin:4px 0;">${status}</div>
-        <div class="kk-meta">KK: ${esc(r.isi_kk || "belum dihubungkan")}${r.tgl_terakhir ? ` · terakhir bayar ${esc(formatTanggal(r.tgl_terakhir))}, dicatat ${esc(r.oleh || "-")}` : ""}</div>
-        ${bisaCatat() && r.ditagih ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-          <select id="bln_${id}" style="width:auto;">${[1,2,3,4,5,6,12].map(n => `<option value="${n}">${n} bulan</option>`).join("")}</select>
-          <select id="cara_${id}" style="width:auto;"><option value="tunai">Tunai</option><option value="transfer">Transfer</option></select>
-          <button class="btn-primary" onclick="catatBayar('${id}', this)">Lunas</button></div>` : ""}
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-          ${bisaCatat() ? `<button class="btn-outline btn-sm" onclick="ubahRumah('${id}')">Ubah nama</button>
-            <button class="btn-outline btn-sm" onclick="tagihRumah('${id}')">${r.ditagih ? "Tandai tidak ditagih" : "Tagih lagi"}</button>` : ""}
-          ${role === "admin" && r.sampai ? `<button class="btn-danger btn-sm" onclick="batalBayar('${id}')">Batalkan bulan terakhir</button>` : ""}
-          ${aturKK ? `<select style="width:auto; font-size:0.8rem;" onchange="aturKKRumah(this.value, '${id}')"><option value="">+ Hubungkan KK</option>${iuran.kk.filter(k => k.rumah_id !== r.id).map(k => `<option value="${esc(k.id)}">${esc(k.kepala)}${k.rumah_id ? " (pindahkan)" : ""}</option>`).join("")}</select>
-            ${iuran.kk.filter(k => k.rumah_id === r.id).map(k => `<button class="btn-outline btn-sm" onclick="aturKKRumah('${safeId(k.id)}', null)">Lepas ${esc(k.kepala)}</button>`).join("")}` : ""}
+      const isi = kas.kk.filter(k => k.rumah_id === r.id);
+      return `<div style="padding:10px 0; border-bottom:1px solid var(--border);">
+        <strong>${esc(r.kode)}</strong> · ${esc(r.penanggung_jawab)}
+        ${isi.length ? `<div class="kk-meta">KK: ${isi.map(k => esc(k.kepala)).join(", ")}</div>` : ""}
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+          ${bisaUang() ? `<button class="btn-outline btn-sm" onclick="ubahRumah('${id}')">Ubah nama</button>` : ""}
+          ${role === "admin" ? `<button class="btn-danger btn-sm" onclick="hapusRumah('${id}')">Hapus</button>` : ""}
+          ${bisaNotulen() ? `<select style="width:auto; font-size:0.8rem;" onchange="aturKKRumah(this.value, '${id}')"><option value="">+ Hubungkan KK</option>${kas.kk.filter(k => k.rumah_id !== r.id).map(k => `<option value="${esc(k.id)}">${esc(k.kepala)}${k.rumah_id ? " (pindahkan)" : ""}</option>`).join("")}</select>
+          ${isi.map(k => `<button class="btn-outline btn-sm" onclick="aturKKRumah('${safeId(k.id)}', null)">Lepas ${esc(k.kepala)}</button>`).join("")}` : ""}
         </div></div>`;
-    }).join("") : `<div class="card"><p class="kk-meta">Belum ada rumah.</p></div>`;
+    }).join("") : `<p class="kk-meta">Belum ada rumah.</p>`;
   }
 
-  async function selesaiIuran(error, pesan) {
+  function renderNotulen() {
+    $id("notulenGalat").textContent = kas.galatNot ? "Gagal dimuat: " + kas.galatNot : "";
+    $id("formNotulen").classList.toggle("hidden", !bisaNotulen());
+    $id("notulenList").innerHTML = kas.notulen.length ? kas.notulen.map(n => `
+      <div class="card">
+        <div style="font-weight:700;">${esc(n.judul)}</div>
+        <div class="kk-meta">Rapat ${esc(formatTanggal(n.tgl))}</div>
+        <p style="margin-top:8px; white-space:pre-wrap; font-size:0.9rem;">${esc(n.isi)}</p>
+        ${bisaNotulen() ? `<div style="display:flex; gap:6px; margin-top:8px;">
+          <button class="btn-outline btn-sm" onclick="editNotulen('${safeId(n.id)}')">Edit</button>
+          ${role === "admin" ? `<button class="btn-danger btn-sm" onclick="hapusNotulen('${safeId(n.id)}')">Hapus</button>` : ""}
+        </div>` : ""}
+      </div>`).join("") : `<div class="card"><p class="kk-meta">Belum ada notulen.</p></div>`;
+  }
+
+  async function selesai(error, pesan, muat = muatKas) {
     if (error) { showToast("Gagal: " + error.message); return false; }
-    showToast(pesan); await muatIuran(); return true;
+    showToast(pesan); await muat(); return true;
   }
-  const cariR = (id) => iuran.rumah.find(r => r.id === id);
-
-  async function catatBayar(id, tombol) {
-    const n = Number(document.getElementById("bln_" + id).value);
-    const cara = document.getElementById("cara_" + id).value;
-    const r = cariR(id);
-    if (!confirm(`Catat ${n} bulan (${rp(n * iuran.ringkas.nominal)}, ${cara}) untuk ${r.kode} ${r.penanggung_jawab}?`)) return;
-    tombol.disabled = true;
-    const { error } = await sb.rpc("catat_bayar", { p_rumah: id, p_bulan: n, p_tgl: hariIni(), p_cara: cara });
-    if (!await selesaiIuran(error, "Pembayaran dicatat.")) tombol.disabled = false;
+  async function simpanKas(e) {
+    e.preventDefault();
+    const jenis = $id("kasJenis").value;
+    const tgl = $id("kasTgl").value || hariIni();
+    const row = { tgl, jumlah: Number($id("kasJumlah").value) };
+    row[jenis === "kas_masuk" ? "keterangan" : "keperluan"] = $id("kasKet").value.trim();
+    const { error } = await sb.from(jenis).insert(row);
+    if (error) return showToast("Gagal: " + error.message);
+    e.target.reset(); $id("kasBulan").value = tgl.slice(0, 7);
+    await selesai(null, "Dicatat.");
   }
-  async function batalBayar(id) {
-    if (!confirm("Batalkan pembayaran bulan terakhir rumah ini?")) return;
-    const { error } = await sb.rpc("batal_bayar_terakhir", { p_rumah: id });
-    await selesaiIuran(error, "Dibatalkan.");
+  async function hapusKas(tabel, id) {
+    if (!confirm("Hapus catatan uang ini?")) return;
+    const { error } = await sb.from(tabel).delete().eq("id", id);
+    await selesai(error, "Dihapus.");
+  }
+  async function simpanSaldo(e) {
+    e.preventDefault();
+    if (!confirm("Ubah saldo awal? Semua laporan bulanan ikut berubah.")) return;
+    const { error } = await sb.from("pengaturan_iuran").update({ saldo_awal: Number($id("saldoAwalInput").value) }).eq("id", 1);
+    await selesai(error, "Disimpan.");
   }
   async function tambahRumah(e) {
     e.preventDefault();
-    const nama = document.getElementById("rumahNama").value.trim();
+    const nama = $id("rumahNama").value.trim();
     if (!nama) return;
-    const nomor = Math.max(0, ...iuran.rumah.map(r => Number((/\d+$/.exec(r.kode) || [0])[0]))) + 1;
+    const nomor = Math.max(0, ...kas.rumah.map(r => Number((/\d+$/.exec(r.kode) || [0])[0]))) + 1;
     const { error } = await sb.from("rumah").insert({ kode: "R-" + String(nomor).padStart(2, "0"), penanggung_jawab: nama });
-    if (await selesaiIuran(error, "Rumah ditambahkan.")) document.getElementById("rumahNama").value = "";
+    if (await selesai(error, "Rumah ditambahkan.")) $id("rumahNama").value = "";
   }
   async function ubahRumah(id) {
-    const nama = (prompt("Nama penanggung jawab:", cariR(id).penanggung_jawab) || "").trim();
+    const nama = (prompt("Nama penanggung jawab:", kas.rumah.find(r => r.id === id).penanggung_jawab) || "").trim();
     if (!nama) return;
     const { error } = await sb.from("rumah").update({ penanggung_jawab: nama }).eq("id", id);
-    await selesaiIuran(error, "Disimpan.");
+    await selesai(error, "Disimpan.");
   }
-  async function tagihRumah(id) {
-    const r = cariR(id);
-    if (!confirm(r.ditagih ? "Tandai tidak ditagih? Tunggakannya tidak akan dihitung." : "Tagih lagi mulai bulan berjalan? Tunggakan lama tidak dihitung.")) return;
-    const { error } = await sb.from("rumah").update({ ditagih: !r.ditagih }).eq("id", id);
-    await selesaiIuran(error, "Disimpan.");
+  async function hapusRumah(id) {
+    if (!confirm("Hapus rumah ini?")) return;
+    const { error } = await sb.from("rumah").delete().eq("id", id);
+    await selesai(error, "Dihapus.");
   }
   async function aturKKRumah(kkId, rumahId) {
     if (!kkId) return;
     const { error } = await sb.from("kk").update({ rumah_id: rumahId }).eq("id", kkId);
-    await selesaiIuran(error, "KK diperbarui.");
+    await selesai(error, "KK diperbarui.");
   }
-  async function simpanKeluar(e) {
+  function batalNotulen() {
+    $id("formNotulen").reset(); $id("notulenId").value = "";
+    $id("notulenBatal").classList.add("hidden");
+  }
+  function editNotulen(id) {
+    const n = kas.notulen.find(x => x.id === id);
+    $id("notulenId").value = n.id; $id("notulenTgl").value = n.tgl;
+    $id("notulenJudul").value = n.judul; $id("notulenIsi").value = n.isi;
+    $id("notulenBatal").classList.remove("hidden");
+    $id("formNotulen").scrollIntoView({ block: "center" });
+  }
+  async function simpanNotulen(e) {
     e.preventDefault();
-    const row = { tgl: document.getElementById("keluarTgl").value || hariIni(), keperluan: document.getElementById("keluarKeperluan").value.trim(), jumlah: Number(document.getElementById("keluarJumlah").value) };
-    const { error } = await sb.from("kas_keluar").insert(row);
-    if (await selesaiIuran(error, "Pengeluaran dicatat.")) e.target.reset();
+    const id = $id("notulenId").value;
+    const row = { tgl: $id("notulenTgl").value, judul: $id("notulenJudul").value.trim(), isi: $id("notulenIsi").value.trim() };
+    const { error } = id ? await sb.from("notulen").update(row).eq("id", id) : await sb.from("notulen").insert(row);
+    if (await selesai(error, "Notulen disimpan.", muatNotulen)) batalNotulen();
   }
-  async function hapusKeluar(id) {
-    if (!confirm("Hapus pengeluaran ini?")) return;
-    const { error } = await sb.from("kas_keluar").delete().eq("id", id);
-    await selesaiIuran(error, "Dihapus.");
-  }
-  async function simpanAturan(e) {
-    e.preventDefault();
-    const { error } = await sb.from("pengaturan_iuran").update({ saldo_awal: Number(document.getElementById("saldoAwalInput").value), nominal: Number(document.getElementById("nominalInput").value) }).eq("id", 1);
-    await selesaiIuran(error, "Disimpan.");
+  async function hapusNotulen(id) {
+    if (!confirm("Hapus notulen ini?")) return;
+    const { error } = await sb.from("notulen").delete().eq("id", id);
+    await selesai(error, "Dihapus.", muatNotulen);
   }
 
   initAuth();
