@@ -368,6 +368,7 @@
       <div class="card">
         <div class="form-group"><label>Laporan bulan</label><input type="month" id="kasBulan" onchange="muatKas()" /></div>
         <div id="kasLaporan"></div>
+        <button id="unduhKas" type="button" class="btn-outline hidden" style="margin-top:12px;" onclick="unduhKasCSV()">Unduh CSV (semua bulan)</button>
       </div>
       <div id="kasInput" class="card hidden">
         <h3 style="font-size:1rem; margin-bottom:10px;">Catat Uang</h3>
@@ -408,6 +409,7 @@
         <button type="submit" class="btn-primary">Simpan</button>
         <button type="button" id="notulenBatal" class="btn-outline hidden" onclick="batalNotulen()">Batal edit</button>
       </form>
+      <button id="unduhNotulen" type="button" class="btn-outline hidden" style="margin-bottom:12px;" onclick="unduhNotulenCSV()">Unduh CSV Notulen</button>
       <div id="notulenList"></div>
     </section>
 
@@ -1275,6 +1277,7 @@
       `<h4 style="margin-top:14px;">Rincian pemasukan</h4>${barisKas(x.daftar_masuk, "kas_masuk")}
        <h4 style="margin-top:14px;">Rincian pengeluaran</h4>${barisKas(x.daftar_keluar, "kas_keluar")}`;
     $id("kasInput").classList.toggle("hidden", !bisaUang());
+    $id("unduhKas").classList.toggle("hidden", !bisaLihat());
     $id("kasRumah").classList.toggle("hidden", !bisaLihat());
     $id("formRumah").classList.toggle("hidden", !bisaUang());
     if (kas.aturan && !$id("saldoAwalInput").matches(":focus")) $id("saldoAwalInput").value = kas.aturan.saldo_awal;
@@ -1303,6 +1306,7 @@
   function renderNotulen() {
     $id("notulenGalat").textContent = kas.galatNot ? "Gagal dimuat: " + kas.galatNot : "";
     $id("formNotulen").classList.toggle("hidden", !bisaNotulen());
+    $id("unduhNotulen").classList.toggle("hidden", !kas.notulen.length);
     $id("notulenList").innerHTML = kas.notulen.length ? kas.notulen.map(n => `
       <div class="card">
         <div style="font-weight:700;">${esc(n.judul)}</div>
@@ -1313,6 +1317,40 @@
           ${role === "admin" ? `<button class="btn-danger btn-sm" onclick="hapusNotulen('${safeId(n.id)}')">Hapus</button>` : ""}
         </div>` : ""}
       </div>`).join("") : `<div class="card"><p class="kk-meta">Belum ada notulen.</p></div>`;
+  }
+
+  function unduhCSV(namaFile, baris) {
+    const isi = baris.map(r => r.map(v => typeof v === "number" ? v : csvCell(v)).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + isi], { type: "text/csv;charset=utf-8;" }));
+    a.download = namaFile;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast("CSV berhasil diunduh.");
+  }
+  async function unduhKasCSV() {
+    const [m, k, a] = await Promise.all([
+      sb.from("kas_masuk").select("*"),
+      sb.from("kas_keluar").select("*"),
+      sb.from("pengaturan_iuran").select("*").eq("id", 1).single()
+    ]);
+    const galat = m.error || k.error || a.error;
+    if (galat) return showToast("Gagal: " + galat.message);
+    const semua = [
+      ...(m.data || []).map(x => ({ tgl: x.tgl, ket: x.keterangan, masuk: x.jumlah, keluar: 0 })),
+      ...(k.data || []).map(x => ({ tgl: x.tgl, ket: x.keperluan, masuk: 0, keluar: x.jumlah }))
+    ].sort((x, y) => x.tgl.localeCompare(y.tgl) || y.masuk - x.masuk);
+    let saldo = Number(a.data.saldo_awal);
+    const baris = [["Tanggal", "Keterangan", "Pemasukan", "Pengeluaran", "Saldo"], ["", "Saldo awal", "", "", saldo]];
+    for (const x of semua) {
+      saldo += x.masuk - x.keluar;
+      baris.push([x.tgl, x.ket, x.masuk, x.keluar, saldo]);
+    }
+    unduhCSV("rt05-laporan-kas-" + hariIni() + ".csv", baris);
+  }
+  function unduhNotulenCSV() {
+    unduhCSV("rt05-notulen-" + hariIni() + ".csv",
+      [["Tanggal", "Judul", "Hasil Rapat"], ...kas.notulen.map(n => [n.tgl, n.judul, n.isi])]);
   }
 
   async function selesai(error, pesan, muat = muatKas) {
