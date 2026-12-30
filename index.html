@@ -290,6 +290,7 @@
   <div class="auth-card">
     <h1>Sistem Informasi RT 05 Mbacem</h1>
     <p>Desa Turi, Kec. Panekan, Kab. Magetan. Silakan masuk untuk mengakses data warga.</p>
+    <button type="button" class="btn-blue tombol-instal" style="width:100%; justify-content:center; margin-bottom:14px;" onclick="instalAplikasi()">Instal Aplikasi</button>
     <div id="authError" class="auth-error hidden"></div>
     <form onsubmit="handleAuthLogin(event)">
       <div class="form-group">
@@ -662,6 +663,7 @@
 
   async function muatJk() {
     const box = document.getElementById("jkBox");
+    if (!currentUser) { box.innerHTML = ""; return; }
     const { data, error } = await sb.rpc("ringkasan_jk");
     if (error) { box.innerHTML = `<p style="color:var(--muted);">Jumlah laki-laki dan perempuan gagal dimuat.</p>`; return; }
     const hit = (jk, kel) => (data || []).filter(x => x.jk === jk && (kel === undefined || x.kelompok === kel))
@@ -681,6 +683,23 @@
         </tbody>
       </table>
       ${tanpaJk ? `<p style="color:var(--muted); font-size:0.85rem; margin-top:8px;">${tanpaJk} orang belum diisi jenis kelaminnya.</p>` : ""}`;
+  }
+
+  let ajakanInstal = null;
+  const sudahTerpasang = () => window.matchMedia("(display-mode: standalone)").matches;
+  const aturTombolInstal = (tampil) => document.querySelectorAll(".tombol-instal").forEach(el => el.classList.toggle("hidden", !tampil));
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ajakanInstal = e; });
+  window.addEventListener("appinstalled", () => { ajakanInstal = null; aturTombolInstal(false); });
+  if (sudahTerpasang()) aturTombolInstal(false);
+
+  async function instalAplikasi() {
+    if (ajakanInstal) {
+      const ajakan = ajakanInstal;
+      ajakanInstal = null;
+      await ajakan.prompt();
+      return;
+    }
+    alert("Cara memasang:\n1. Buka halaman ini di Google Chrome (bukan dari dalam WhatsApp).\n2. Ketuk tiga titik di kanan atas.\n3. Pilih \"Instal aplikasi\" atau \"Tambahkan ke layar utama\".\n\nKalau sudah pernah dipasang, cari ikon RT 05 di HP.");
   }
 
   async function initAuth() {
