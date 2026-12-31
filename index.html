@@ -281,6 +281,11 @@
     #toast.show { opacity: 1; }
     .hidden { display: none !important; }
     @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+    /* di HP: tombol menu tampil semua, tidak perlu digeser */
+    @media (max-width: 640px) {
+      .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; padding-bottom: 0; }
+      .tab-btn { white-space: normal; justify-content: center; text-align: center; padding: 8px 4px; min-height: 48px; font-size: 0.8rem; line-height: 1.25; }
+    }
   </style>
 </head>
 <body>
