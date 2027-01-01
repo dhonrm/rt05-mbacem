@@ -338,7 +338,7 @@
       <button class="tab-btn" data-tab="iuran" onclick="switchTab('iuran'); muatKas()">Laporan Kas</button>
       <button class="tab-btn" data-tab="notulen" onclick="switchTab('notulen'); muatNotulen()">Notulen Rapat</button>
       <button class="tab-btn" data-tab="pengumuman" onclick="switchTab('pengumuman')">Pengumuman</button>
-      <button class="tab-btn" data-tab="koreksi" onclick="switchTab('koreksi')">Koreksi Data</button>
+      <button class="tab-btn" data-tab="koreksi" onclick="switchTab('koreksi')">Usulan Warga</button>
     </div>
 
     <section id="tab-ringkasan">
@@ -435,21 +435,30 @@
 
     <section id="tab-koreksi" class="hidden">
       <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:10px;">Kirim Usulan Koreksi Data</h3>
+        <h3 style="font-size:1rem; margin-bottom:10px;">Kirim Usulan</h3>
         <form onsubmit="submitKoreksi(event)">
           <div class="form-group">
-            <label>Pilih Keluarga (KK)</label>
-            <select id="koreksiKkId"></select>
+            <label>Jenis Usulan</label>
+            <select id="usulanJenis">
+              <option value="Kegiatan">Kegiatan</option>
+              <option value="Penggunaan Anggaran">Penggunaan Anggaran</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
           </div>
           <div class="form-group">
-            <label>Isi Usulan / Perbaikan</label>
-            <textarea id="koreksiUsulan" rows="3" placeholder="Contoh: Tanggal lahir Budi seharusnya 12 Mei 1998..." required></textarea>
+            <label>Nama Lengkap *</label>
+            <input type="text" id="usulanNama" maxlength="60" placeholder="Wajib diisi" required />
+          </div>
+          <div class="form-group">
+            <label>Isi Usulan</label>
+            <textarea id="koreksiUsulan" rows="4" maxlength="1000" placeholder="Contoh: Usul kerja bakti membersihkan selokan bulan depan" required></textarea>
           </div>
           <button type="submit" class="btn-primary">Kirim Usulan</button>
         </form>
+        <p style="color:var(--muted); font-size:0.82rem; margin-top:8px;">Usulan dibaca oleh pengurus RT.</p>
       </div>
-      <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:10px;">Daftar Usulan Koreksi</h3>
+      <div class="card manager-only hidden">
+        <h3 style="font-size:1rem; margin-bottom:10px;">Daftar Usulan Warga</h3>
         <div id="koreksiList"></div>
       </div>
     </section>
@@ -720,6 +729,8 @@
     currentUser = null;
     role = "warga";
     db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
+    document.getElementById("koreksiUsulan").value = "";
+    document.getElementById("usulanNama").value = "";
     openKK = {};
     kas = { lap: null, aturan: null, rumah: [], kk: [], notulen: [], galatKas: "", galatNot: "" };
     document.getElementById("kasBulan").value = "";
@@ -1069,21 +1080,16 @@
   }
 
   function renderKoreksi() {
-    const select = document.getElementById("koreksiKkId");
-    select.innerHTML = `<option value="">-- Umum / Tidak spesifik --</option>` +
-      db.kk.map(k => `<option value="${esc(k.id)}">${esc(k.kepala)}</option>`).join("");
-
     const isManager = ["admin", "pengurus"].includes(role);
     const isAdmin = role === "admin";
 
     document.getElementById("koreksiList").innerHTML = db.koreksi.length
       ? db.koreksi.map(k => {
-          const kk = db.kk.find(x => x.id === k.kk_id);
           return `
             <div style="padding:10px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
               <div>
-                <div style="font-weight:600; font-size:0.88rem;">${kk ? esc(kk.kepala) : "Umum"} <span class="pill ${k.status === "selesai" ? "pill-green" : "pill-amber"}">${esc(k.status)}</span></div>
-                <div style="font-size:0.88rem; margin-top:2px;">${esc(k.usulan)}</div>
+                <div style="font-weight:600; font-size:0.88rem;">Usulan <span class="pill ${k.status === "selesai" ? "pill-green" : "pill-amber"}">${esc(k.status)}</span></div>
+                <div style="font-size:0.88rem; margin-top:2px; white-space:pre-wrap;">${esc(k.usulan)}</div>
               </div>
               ${isManager ? `
                 <div style="display:flex; gap:6px; align-items:center;">
@@ -1094,7 +1100,7 @@
             </div>
           `;
         }).join("")
-      : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada usulan koreksi.</p>`;
+      : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada usulan.</p>`;
   }
 
   function applyDefaultAlamatKK() {
@@ -1261,17 +1267,23 @@
 
   async function submitKoreksi(e) {
     e.preventDefault();
+    if (document.getElementById("usulanNama").value.trim().length < 3 || !document.getElementById("koreksiUsulan").value.trim()) {
+      return showToast("Isi nama lengkap (minimal 3 huruf) dan isi usulan.");
+    }
     const row = {
       id: uid("kor"),
-      kk_id: document.getElementById("koreksiKkId").value || null,
-      usulan: document.getElementById("koreksiUsulan").value.trim(),
+      kk_id: null,
+      usulan: "[" + document.getElementById("usulanJenis").value + "] " +
+        document.getElementById("koreksiUsulan").value.trim() +
+        "\nDari: " + document.getElementById("usulanNama").value.trim(),
       status: "pending"
     };
     const { error } = await sb.from("koreksi").insert(row);
-    if (error) return showToast("Gagal kirim koreksi: " + error.message);
-    db.koreksi.unshift(row);
+    if (error) return showToast("Gagal kirim usulan: " + error.message);
+    if (["admin", "pengurus"].includes(role)) db.koreksi.unshift(row);
     document.getElementById("koreksiUsulan").value = "";
-    showToast("Usulan koreksi terkirim.");
+    document.getElementById("usulanNama").value = "";
+    showToast("Usulan terkirim. Terima kasih.");
     renderKoreksi();
   }
 
