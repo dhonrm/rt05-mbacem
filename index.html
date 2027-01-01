@@ -439,11 +439,7 @@
         <form onsubmit="submitKoreksi(event)">
           <div class="form-group">
             <label>Jenis Usulan</label>
-            <select id="usulanJenis">
-              <option value="Kegiatan">Kegiatan</option>
-              <option value="Penggunaan Anggaran">Penggunaan Anggaran</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
+            <input type="text" id="usulanJenis" maxlength="60" placeholder="Tulis sendiri, misalnya: keamanan lingkungan" />
           </div>
           <div class="form-group">
             <label>Nama Lengkap *</label>
@@ -731,6 +727,7 @@
     db = { kk: [], penduduk: [], pengumuman: [], koreksi: [] };
     document.getElementById("koreksiUsulan").value = "";
     document.getElementById("usulanNama").value = "";
+    document.getElementById("usulanJenis").value = "";
     openKK = {};
     kas = { lap: null, aturan: null, rumah: [], kk: [], notulen: [], galatKas: "", galatNot: "" };
     document.getElementById("kasBulan").value = "";
@@ -1273,7 +1270,7 @@
     const row = {
       id: uid("kor"),
       kk_id: null,
-      usulan: "[" + document.getElementById("usulanJenis").value + "] " +
+      usulan: (document.getElementById("usulanJenis").value.trim() ? "[" + document.getElementById("usulanJenis").value.trim() + "] " : "") +
         document.getElementById("koreksiUsulan").value.trim() +
         "\nDari: " + document.getElementById("usulanNama").value.trim(),
       status: "pending"
@@ -1283,6 +1280,7 @@
     if (["admin", "pengurus"].includes(role)) db.koreksi.unshift(row);
     document.getElementById("koreksiUsulan").value = "";
     document.getElementById("usulanNama").value = "";
+    document.getElementById("usulanJenis").value = "";
     showToast("Usulan terkirim. Terima kasih.");
     renderKoreksi();
   }
